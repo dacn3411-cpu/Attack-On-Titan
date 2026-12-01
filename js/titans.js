@@ -58,32 +58,33 @@ export class TitanManager {
 
   _createTitanMesh(scale, index) {
     const root = new THREE.Group();
-    const skinTone = index % 2 === 0 ? 0xd9a88f : 0xcfa086;
-    const skinMat = new THREE.MeshLambertMaterial({ color: skinTone });
+    const skinMat = new THREE.MeshLambertMaterial({
+      map: this.world.textures.titanSkin,
+      color: index % 2 === 0 ? 0xffffff : 0xf0d6c8,
+    });
+    const faceMat = new THREE.MeshLambertMaterial({
+      map: this.world.textures.titanFace,
+    });
     const hairMat = new THREE.MeshLambertMaterial({ color: index % 3 === 0 ? 0x3b2c23 : 0x5c4632 });
     const muscleMat = new THREE.MeshLambertMaterial({ color: 0xb87e68 });
 
-    // 15m tall proportions
-    // Legs (0 -> 7.2m)
-    const legGeo = new THREE.BoxGeometry(1.7, 7.2, 1.8);
+    // 15m tall blocky Minecraft-Giant proportions
+    const legGeo = new THREE.BoxGeometry(1.75, 7.2, 1.75);
     const leftLeg = new THREE.Mesh(legGeo, skinMat);
-    leftLeg.position.set(-1.3, 3.6, 0);
+    leftLeg.position.set(-1.25, 3.6, 0);
     const rightLeg = new THREE.Mesh(legGeo, skinMat);
-    rightLeg.position.set(1.3, 3.6, 0);
+    rightLeg.position.set(1.25, 3.6, 0);
     root.add(leftLeg, rightLeg);
 
-    // Torso (7.2 -> 12.6m)
-    const torso = new THREE.Mesh(new THREE.BoxGeometry(4.6, 5.4, 2.6), skinMat);
+    const torso = new THREE.Mesh(new THREE.BoxGeometry(4.5, 5.4, 2.4), skinMat);
     torso.position.set(0, 9.9, 0);
     root.add(torso);
 
-    // Chest detail
-    const chest = new THREE.Mesh(new THREE.BoxGeometry(4.2, 2.2, 2.75), muscleMat);
+    const chest = new THREE.Mesh(new THREE.BoxGeometry(4.1, 2.1, 2.55), muscleMat);
     chest.position.set(0, 11.0, 0.05);
     root.add(chest);
 
-    // Arms (pivoted at shoulders y=12.1)
-    const armGeo = new THREE.BoxGeometry(1.35, 6.2, 1.35);
+    const armGeo = new THREE.BoxGeometry(1.4, 6.2, 1.4);
     armGeo.translate(0, -2.7, 0);
     const leftArm = new THREE.Mesh(armGeo, skinMat);
     leftArm.position.set(-3.0, 12.2, 0);
@@ -91,41 +92,41 @@ export class TitanManager {
     rightArm.position.set(3.0, 12.2, 0);
     root.add(leftArm, rightArm);
 
-    // Head (12.8 -> 15.4m)
+    // Blocky Minecraft Head with pixelated Titan face on +Z front face
     const headGroup = new THREE.Group();
     headGroup.position.set(0, 13.8, 0.15);
-    const head = new THREE.Mesh(new THREE.BoxGeometry(2.3, 2.5, 2.3), skinMat);
-    const hair = new THREE.Mesh(new THREE.BoxGeometry(2.45, 0.95, 2.45), hairMat);
-    hair.position.set(0, 1.0, -0.05);
+    const headMats = [skinMat, skinMat, hairMat, skinMat, faceMat, hairMat];
+    const head = new THREE.Mesh(new THREE.BoxGeometry(2.5, 2.5, 2.5), headMats);
+    const hair = new THREE.Mesh(new THREE.BoxGeometry(2.65, 0.75, 2.65), hairMat);
+    hair.position.set(0, 1.05, -0.05);
     headGroup.add(head, hair);
     root.add(headGroup);
 
-    // A) NAPE WEAKPOINT HITBOX (Back of neck, glowing red)
+    // A) NAPE WEAKPOINT HITBOX (Glowing Redstone-style voxel block on back of neck)
     const napeMat = new THREE.MeshBasicMaterial({
+      map: this.world.textures.oreBlock,
       color: 0xff2233,
-      transparent: true,
-      opacity: 0.85,
     });
-    const napeMesh = new THREE.Mesh(new THREE.BoxGeometry(1.85, 1.65, 1.05), napeMat);
+    const napeMesh = new THREE.Mesh(new THREE.BoxGeometry(1.9, 1.7, 1.1), napeMat);
     napeMesh.position.set(0, 12.55, -1.45);
     root.add(napeMesh);
 
-    // Outer beacon ring on nape for visual search
     const napeRing = new THREE.Mesh(
-      new THREE.RingGeometry(1.25, 1.55, 20),
+      new THREE.RingGeometry(1.25, 1.55, 4),
       new THREE.MeshBasicMaterial({ color: 0xff3b3b, side: THREE.DoubleSide })
     );
-    napeRing.position.set(0, 12.55, -2.02);
+    napeRing.rotation.z = Math.PI / 4;
+    napeRing.position.set(0, 12.55, -2.05);
     root.add(napeRing);
 
-    // B) EYE SECONDARY WEAKPOINT HITBOX (Front of head, glowing amber-yellow)
+    // B) EYE SECONDARY WEAKPOINT HITBOX (Gold-block highlight)
     const eyeMat = new THREE.MeshBasicMaterial({
       color: 0xfacc15,
       transparent: true,
-      opacity: 0.9,
+      opacity: 0.75,
     });
-    const eyeMesh = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.72, 0.65), eyeMat);
-    eyeMesh.position.set(0, 14.05, 1.38);
+    const eyeMesh = new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.72, 0.55), eyeMat);
+    eyeMesh.position.set(0, 14.05, 1.45);
     root.add(eyeMesh);
 
     root.scale.setScalar(scale);

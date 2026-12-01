@@ -148,7 +148,7 @@ class AOTGameApp {
     this.world = new WalledCityWorld(this.scene);
     this.titans = new TitanManager(this.scene, this.world);
     this.physics = new ODMPhysics(this.scene, this.camera, this.world, this.sound);
-    this.vmi = new VMISystem(this.scene);
+    this.vmi = new VMISystem(this.scene, this.world.textures.oreBlock);
     this.handTracker = new HandTracker(this.dom.webcamVideo, this.dom.webcamCanvas);
     this.input = new InputController(this.dom.canvas, this.handTracker);
     this.input.bindTabletButtons(this.dom.tabLeft, this.dom.tabRight, this.dom.tabBoost);

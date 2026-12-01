@@ -14,8 +14,9 @@ export const TARGET_COLORS = {
 };
 
 export class VMISystem {
-  constructor(scene) {
+  constructor(scene, oreTexture = null) {
     this.scene = scene;
+    this.oreTexture = oreTexture;
     this.targets = [];
     this.group = new THREE.Group();
     this.scene.add(this.group);
@@ -142,28 +143,29 @@ export class VMISystem {
 
   _createTarget(cfg) {
     const color = TARGET_COLORS[cfg.handType];
-    const geo = new THREE.OctahedronGeometry(cfg.radius, 1);
+    const size = cfg.radius * 1.45;
+    const geo = new THREE.BoxGeometry(size, size, size);
     const mat = new THREE.MeshStandardMaterial({
+      map: this.oreTexture || null,
       color,
       emissive: color,
-      emissiveIntensity: 0.55,
-      roughness: 0.25,
-      metalness: 0.3,
-      transparent: true,
-      opacity: 0.9,
+      emissiveIntensity: 0.45,
+      roughness: 0.4,
+      metalness: 0.15,
     });
     const mesh = new THREE.Mesh(geo, mat);
     mesh.position.copy(cfg.position);
 
-    // Outer tactical lock-on ring
-    const ringGeo = new THREE.RingGeometry(cfg.radius * 1.25, cfg.radius * 1.48, 24);
+    // Square Minecraft-style tactical lock-on frame
+    const ringGeo = new THREE.RingGeometry(cfg.radius * 1.35, cfg.radius * 1.62, 4);
     const ringMat = new THREE.MeshBasicMaterial({
       color,
       side: THREE.DoubleSide,
       transparent: true,
-      opacity: 0.85,
+      opacity: 0.9,
     });
     const ring = new THREE.Mesh(ringGeo, ringMat);
+    ring.rotation.z = Math.PI / 4;
     mesh.add(ring);
 
     const target = {
