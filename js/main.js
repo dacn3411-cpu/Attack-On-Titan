@@ -1,28 +1,30 @@
 import * as THREE from 'three';
 import { SoundEngine } from './audio.js?v=20';
-import { WalledCityWorld } from './world.js';
+import { WalledCityWorld } from './world.js?v=22';
 import { TitanManager } from './titans.js?v=20';
-import { ODMPhysics } from './physics.js?v=21';
+import { ODMPhysics } from './physics.js?v=22';
 import { VMISystem } from './vmi.js?v=15';
-import { HandTracker } from './handTracker.js';
+import { HandTracker } from './handTracker.js?v=22';
 import { InputController } from './input.js';
 
 /**
  * Attack on Titan: Omni-Directional Mobility (ODM) VMI Training
- * Unified Titan Hunt Mode with 3 Distinct Difficulty Tiers, Devour Sequence, and BGM Support
+ * Ultra-Optimized 60fps Engine for Classroom / Integrated-GPU Laptops
  */
 class AOTGameApp {
   constructor() {
     this.state = 'menu'; // 'menu' | 'calibrating' | 'playing' | 'devoured' | 'paused' | 'report'
-    this.difficultyTier = 'easy'; // 'easy' | 'normal' | 'hard'
+    this.difficultyTier = 'easy'; // 'easy' | 'normal' | 'hard' | 'master'
     this.inputMode = 'webcam1';   // 'webcam1' | 'webcam' | 'pc' | 'tablet'
-    this.sessionDuration = 120;   // seconds
+    this.sessionDuration = 120;
     this.timeRemaining = 120;
 
     this.lastFrameTime = performance.now();
     this.fpsAccum = 0;
     this.fpsFrames = 0;
     this.fpsDisplay = 60;
+    this._hudAccum = 0;
+    this._currentDpr = 0.85;
 
     this.raycaster = new THREE.Raycaster();
     this.raycaster.far = 185;
@@ -134,6 +136,8 @@ class AOTGameApp {
       this.renderer = new THREE.WebGLRenderer({
         canvas: this.dom.canvas,
         antialias: false,
+        stencil: false,
+        precision: 'mediump',
         powerPreference: 'high-performance',
       });
     } catch (err) {
@@ -141,15 +145,16 @@ class AOTGameApp {
       throw err;
     }
 
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.0));
+    this.renderer.shadowMap.enabled = false;
+    this.renderer.setPixelRatio(this._currentDpr);
     this.renderer.setSize(window.innerWidth, window.innerHeight);
 
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(
       74,
       window.innerWidth / window.innerHeight,
-      0.2,
-      850
+      0.25,
+      450
     );
     this.scene.add(this.camera);
 
@@ -1066,12 +1071,17 @@ class AOTGameApp {
       }
     }
 
-    this._updateHUD(speed);
+    this._hudAccum += dt;
+    if (this._hudAccum >= 0.1) {
+      this._hudAccum = 0;
+      this._updateHUD(speed);
+    }
   }
 
   _positionReticle(el, sx, sy, valid, lockedTitan) {
-    el.style.left = `${(sx * 100).toFixed(2)}%`;
-    el.style.top = `${(sy * 100).toFixed(2)}%`;
+    const px = Math.round(sx * window.innerWidth);
+    const py = Math.round(sy * window.innerHeight);
+    el.style.transform = `translate3d(${px}px, ${py}px, 0)`;
     el.classList.toggle('valid', valid);
     el.classList.toggle('locked', Boolean(lockedTitan));
   }
@@ -1119,10 +1129,16 @@ class AOTGameApp {
 
     this.fpsAccum += dt;
     this.fpsFrames++;
-    if (this.fpsAccum >= 0.5) {
+    if (this.fpsAccum >= 0.6) {
       this.fpsDisplay = Math.round(this.fpsFrames / this.fpsAccum);
       this.fpsAccum = 0;
       this.fpsFrames = 0;
+
+      // Adaptive Resolution Scaling for weak classroom GPUs (keeps gameplay smooth)
+      if (this.state === 'playing' && this.fpsDisplay < 42 && this._currentDpr > 0.6) {
+        this._currentDpr = Math.max(0.6, +(this._currentDpr - 0.1).toFixed(2));
+        this.renderer.setPixelRatio(this._currentDpr);
+      }
     }
 
     if (this.state === 'calibrating') {

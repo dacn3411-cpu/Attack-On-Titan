@@ -94,29 +94,16 @@ export class ODMPhysics {
   }
 
   _buildWireVisuals() {
-    const makeVisual = (accentHex) => {
-      // High-visibility 3D metallic steel cable (Cylinder stretched between hip and anchor)
-      const cableGeo = new THREE.CylinderGeometry(0.065, 0.065, 1, 6, 1, true);
-      const cableMat = new THREE.MeshBasicMaterial({
-        color: 0xdbeafe,
-      });
+    const makeVisual = (accentHex, cableHex) => {
+      // High-visibility 3D metallic steel cable (single draw call per side)
+      const cableGeo = new THREE.CylinderGeometry(0.075, 0.075, 1, 5, 1, true);
+      const cableMat = new THREE.MeshBasicMaterial({ color: cableHex });
       const cable = new THREE.Mesh(cableGeo, cableMat);
       cable.visible = false;
       cable.frustumCulled = false;
       this.scene.add(cable);
 
-      // Colored core tracer line so left (blue) / right (orange) wire is unmistakable
-      const lineGeo = new THREE.BufferGeometry().setFromPoints([
-        new THREE.Vector3(),
-        new THREE.Vector3(),
-      ]);
-      const lineMat = new THREE.LineBasicMaterial({ color: accentHex });
-      const line = new THREE.Line(lineGeo, lineMat);
-      line.visible = false;
-      line.frustumCulled = false;
-      this.scene.add(line);
-
-      // High-visibility glowing metallic Grapple Anchor Hook (3x larger + glowing collar)
+      // High-visibility glowing metallic Grapple Anchor Hook
       const hook = new THREE.Group();
       const tip = new THREE.Mesh(
         new THREE.ConeGeometry(0.45, 1.5, 4),
@@ -132,9 +119,9 @@ export class ODMPhysics {
       hook.visible = false;
       this.scene.add(hook);
 
-      // Expanding Anchor Impact Shockwave Ring (flashes when hook embeds!)
+      // Expanding Anchor Impact Shockwave Ring
       const ring = new THREE.Mesh(
-        new THREE.RingGeometry(0.65, 1.15, 8),
+        new THREE.RingGeometry(0.65, 1.15, 6),
         new THREE.MeshBasicMaterial({
           color: accentHex,
           side: THREE.DoubleSide,
@@ -145,12 +132,12 @@ export class ODMPhysics {
       ring.visible = false;
       this.scene.add(ring);
 
-      return { cable, line, hook, ring, impactTimer: 0 };
+      return { cable, hook, ring, impactTimer: 0 };
     };
 
     this.wireVisuals = {
-      left: makeVisual(0x38bdf8),
-      right: makeVisual(0xf97316),
+      left: makeVisual(0x38bdf8, 0xbae6fd),
+      right: makeVisual(0xf97316, 0xfed7aa),
     };
     this._upAxis = new THREE.Vector3(0, 1, 0);
   }
@@ -456,10 +443,8 @@ export class ODMPhysics {
 
       if (w.active) {
         vis.cable.visible = true;
-        vis.line.visible = true;
         vis.hook.visible = true;
 
-        // Position & orient thick 3D metallic steel cable
         diff.subVectors(w.anchor, hipWorld);
         const len = Math.max(0.1, diff.length());
         mid.addVectors(hipWorld, w.anchor).multiplyScalar(0.5);
@@ -467,18 +452,12 @@ export class ODMPhysics {
         vis.cable.scale.set(1, len, 1);
         vis.cable.quaternion.setFromUnitVectors(this._upAxis, diff.divideScalar(len));
 
-        const posAttr = vis.line.geometry.attributes.position;
-        posAttr.setXYZ(0, hipWorld.x, hipWorld.y, hipWorld.z);
-        posAttr.setXYZ(1, w.anchor.x, w.anchor.y, w.anchor.z);
-        posAttr.needsUpdate = true;
-
         vis.hook.position.copy(w.anchor);
         vis.hook.lookAt(hipWorld);
       } else if (w.retractProgress > 0) {
         w.retractProgress = Math.max(0, w.retractProgress - dt * 6.5);
         const show = w.retractProgress > 0.02;
         vis.cable.visible = show;
-        vis.line.visible = show;
         vis.hook.visible = false;
         const curEnd = new THREE.Vector3().lerpVectors(hipWorld, w.retractEnd, w.retractProgress);
 
@@ -488,14 +467,8 @@ export class ODMPhysics {
         vis.cable.position.copy(mid);
         vis.cable.scale.set(1, len, 1);
         vis.cable.quaternion.setFromUnitVectors(this._upAxis, diff.divideScalar(len));
-
-        const posAttr = vis.line.geometry.attributes.position;
-        posAttr.setXYZ(0, hipWorld.x, hipWorld.y, hipWorld.z);
-        posAttr.setXYZ(1, curEnd.x, curEnd.y, curEnd.z);
-        posAttr.needsUpdate = true;
       } else {
         vis.cable.visible = false;
-        vis.line.visible = false;
         vis.hook.visible = false;
       }
     }

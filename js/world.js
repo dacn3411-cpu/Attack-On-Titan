@@ -27,12 +27,12 @@ export class WalledCityWorld {
     this._buildBuildings();
     this._buildVoxelTrees();
     this._buildMinecraftClouds();
-    this._initParticlePool(64);
+    this._initParticlePool(24);
   }
 
   _buildSkyAndLights() {
     this.scene.background = new THREE.Color(0x78b9ff);
-    this.scene.fog = new THREE.Fog(0x9bd0ff, 180, 680);
+    this.scene.fog = new THREE.Fog(0x9bd0ff, 120, 420);
 
     const hemi = new THREE.HemisphereLight(0xf0f9ff, 0x5c6b4d, 0.95);
     this.scene.add(hemi);

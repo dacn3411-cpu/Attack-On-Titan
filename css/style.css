@@ -1780,3 +1780,26 @@ html, body {
 .diff-master .rank-pill {
   color: #fca5a5;
 }
+
+/* ==========================================================================
+   Low-End / Classroom PC Extreme GPU Compositing Optimizations
+   ========================================================================== */
+.overlay {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  background: rgba(10, 13, 12, 0.84) !important;
+}
+
+#speed-lines {
+  background: radial-gradient(circle at center, transparent 58%, rgba(255, 255, 255, 0.28) 100%) !important;
+  mask-image: none !important;
+  -webkit-mask-image: none !important;
+  will-change: opacity;
+}
+
+.reticle {
+  left: 0;
+  top: 0;
+  will-change: transform;
+  transition: border-color 0.08s ease;
+}
