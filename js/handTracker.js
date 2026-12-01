@@ -1,0 +1,355 @@
+/**
+ * MediaPipe HandLandmarker (@mediapipe/tasks-vision) Real-Time Dual-Hand Tracker
+ * - Decoupled inference loop from 60fps Three.js rendering to minimize input lag
+ * - Consecutive-frame hold (3 frames) + Hysteresis threshold to prevent wire jitter
+ * - Screen-X based left/right hand disambiguation to avoid mirrored handedness flips
+ * - 4-Step Interactive Calibration (Detect -> Open Palm -> Fist -> Range)
+ * - Mirrored Mini Webcam Preview + 21-Landmark Skeleton Overlay
+ */
+
+const HAND_CONNECTIONS = [
+  [0, 1], [1, 2], [2, 3], [3, 4],
+  [0, 5], [5, 6], [6, 7], [7, 8],
+  [5, 9], [9, 10], [10, 11], [11, 12],
+  [9, 13], [13, 14], [14, 15], [15, 16],
+  [13, 17], [17, 18], [18, 19], [19, 20],
+  [0, 17],
+];
+
+export class HandTracker {
+  constructor(videoEl, canvasEl) {
+    this.videoEl = videoEl;
+    this.canvasEl = canvasEl;
+    this.ctx = canvasEl ? canvasEl.getContext('2d') : null;
+
+    this.landmarker = null;
+    this.stream = null;
+    this.running = false;
+    this.ready = false;
+    this.lastVideoTime = -1;
+
+    // Smoothing & Sensitivity (adjustable via HUD slider)
+    this.smoothing = 0.32;
+    this.sensitivity = 1.25;
+    this.deadzone = 0.012;
+
+    // Calibration baselines (normalized finger-tip to palm-center ratio)
+    this.calibration = {
+      openRatio: 1.55,
+      fistRatio: 0.92,
+      minX: 0.15,
+      maxX: 0.85,
+      minY: 0.18,
+      maxY: 0.82,
+    };
+
+    // Hysteresis + consecutive frame state per hand
+    this.hands = {
+      left: this._createHandState(0.32, 0.5),
+      right: this._createHandState(0.68, 0.5),
+    };
+
+    this.onError = null;
+  }
+
+  _createHandState(initX, initY) {
+    return {
+      detected: false,
+      lostFrames: 0,
+      rawX: initX,
+      rawY: initY,
+      screenX: initX, // 0..1 (left to right on mirrored screen)
+      screenY: initY, // 0..1 (top to bottom)
+      curlRatio: 1.5,
+      isFist: false,
+      fistConfirmFrames: 0,
+      openConfirmFrames: 0,
+      landmarks: null,
+    };
+  }
+
+  async init() {
+    if (this.ready) return true;
+
+    // Check secure context (HTTPS or localhost)
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      throw new Error(
+        '웹캠을 사용할 수 없습니다. 브라우저 보안 정책상 HTTPS 또는 localhost 환경에서 접속해야 합니다.'
+      );
+    }
+
+    // Request camera permission first
+    try {
+      this.stream = await navigator.mediaDevices.getUserMedia({
+        video: {
+          width: { ideal: 640 },
+          height: { ideal: 480 },
+          facingMode: 'user',
+        },
+        audio: false,
+      });
+    } catch (err) {
+      throw new Error(
+        '웹캠 권한이 거부되었거나 카메라를 찾을 수 없습니다. PC 마우스/키보드 모드로 전환해 플레이할 수 있습니다.'
+      );
+    }
+
+    this.videoEl.srcObject = this.stream;
+    await this.videoEl.play();
+
+    // Load official @mediapipe/tasks-vision dynamically
+    try {
+      const vision = await import(
+        'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.18/vision_bundle.mjs'
+      );
+      const { FilesetResolver, HandLandmarker } = vision;
+      const fileset = await FilesetResolver.forVisionTasks(
+        'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.18/wasm'
+      );
+      this.landmarker = await HandLandmarker.createFromOptions(fileset, {
+        baseOptions: {
+          modelAssetPath:
+            'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task',
+          delegate: 'GPU',
+        },
+        runningMode: 'VIDEO',
+        numHands: 2,
+        minHandDetectionConfidence: 0.55,
+        minHandPresenceConfidence: 0.55,
+        minTrackingConfidence: 0.55,
+      });
+    } catch (err) {
+      this.stop();
+      throw new Error(
+        'MediaPipe AI 모델 로딩에 실패했습니다 (CDN/네트워크 확인). PC 또는 태블릿 모드로 즉시 플레이할 수 있습니다.'
+      );
+    }
+
+    this.ready = true;
+    return true;
+  }
+
+  start() {
+    if (!this.ready || this.running) return;
+    this.running = true;
+    this._inferenceLoop();
+  }
+
+  stop() {
+    this.running = false;
+    if (this.stream) {
+      this.stream.getTracks().forEach((t) => t.stop());
+      this.stream = null;
+    }
+    this.ready = false;
+  }
+
+  /**
+   * Decoupled inference loop (~30Hz) so 60fps Three.js loop never stalls
+   */
+  _inferenceLoop() {
+    if (!this.running) return;
+
+    if (this.videoEl.readyState >= 2 && this.videoEl.currentTime !== this.lastVideoTime) {
+      this.lastVideoTime = this.videoEl.currentTime;
+      try {
+        const result = this.landmarker.detectForVideo(this.videoEl, performance.now());
+        this._processResults(result);
+        this._drawOverlay();
+      } catch (e) {
+        // Ignore transient frame errors
+      }
+    }
+
+    setTimeout(() => this._inferenceLoop(), 28);
+  }
+
+  _processResults(result) {
+    const detectedList = [];
+    const landmarksArr = result.landmarks || [];
+
+    for (let i = 0; i < landmarksArr.length; i++) {
+      const lm = landmarksArr[i];
+      // Mirrored screen X: 1 - x so moving hand right moves cursor right
+      const palmX = 1 - (lm[0].x + lm[5].x + lm[9].x + lm[13].x + lm[17].x) / 5;
+      const palmY = (lm[0].y + lm[5].y + lm[9].y + lm[13].y + lm[17].y) / 5;
+      const curlRatio = this._computeCurlRatio(lm);
+      detectedList.push({ lm, palmX, palmY, curlRatio });
+    }
+
+    // Assign left/right consistently by screen-X position when 2 hands are visible
+    // (Prevents MediaPipe mirrored handedness label inversions)
+    let leftMatch = null;
+    let rightMatch = null;
+
+    if (detectedList.length === 2) {
+      detectedList.sort((a, b) => a.palmX - b.palmX);
+      leftMatch = detectedList[0];
+      rightMatch = detectedList[1];
+    } else if (detectedList.length === 1) {
+      const h = detectedList[0];
+      if (h.palmX < 0.5) leftMatch = h;
+      else rightMatch = h;
+    }
+
+    this._updateSingleHand(this.hands.left, leftMatch);
+    this._updateSingleHand(this.hands.right, rightMatch);
+  }
+
+  /**
+   * Compute ratio of 4 fingertips (index, middle, ring, pinky) distance to palm center
+   * normalized by wrist-to-middle-MCP scale (excludes thumb to avoid false triggers)
+   */
+  _computeCurlRatio(lm) {
+    const palmX = (lm[0].x + lm[9].x) * 0.5;
+    const palmY = (lm[0].y + lm[9].y) * 0.5;
+    const scale = Math.hypot(lm[9].x - lm[0].x, lm[9].y - lm[0].y) || 0.001;
+
+    const tipIndices = [8, 12, 16, 20];
+    let sum = 0;
+    for (const idx of tipIndices) {
+      sum += Math.hypot(lm[idx].x - palmX, lm[idx].y - palmY);
+    }
+    return (sum / tipIndices.length) / scale;
+  }
+
+  _updateSingleHand(state, match) {
+    if (!match) {
+      state.lostFrames++;
+      // Safely auto-release wire if hand leaves camera frame
+      if (state.lostFrames >= 3) {
+        state.detected = false;
+        state.isFist = false;
+        state.fistConfirmFrames = 0;
+        state.openConfirmFrames = 0;
+        state.landmarks = null;
+      }
+      return;
+    }
+
+    state.detected = true;
+    state.lostFrames = 0;
+    state.rawX = match.palmX;
+    state.rawY = match.palmY;
+    state.curlRatio = match.curlRatio;
+    state.landmarks = match.lm;
+
+    // Normalize using calibrated movement range + sensitivity
+    const c = this.calibration;
+    const normX = (match.palmX - c.minX) / Math.max(0.15, c.maxX - c.minX);
+    const normY = (match.palmY - c.minY) / Math.max(0.15, c.maxY - c.minY);
+    const scaledX = 0.5 + (normX - 0.5) * this.sensitivity;
+    const scaledY = 0.5 + (normY - 0.5) * this.sensitivity;
+    const clampedX = Math.max(0.02, Math.min(0.98, scaledX));
+    const clampedY = Math.max(0.02, Math.min(0.98, scaledY));
+
+    // Deadzone + EMA smoothing
+    if (Math.hypot(clampedX - state.screenX, clampedY - state.screenY) > this.deadzone) {
+      state.screenX += (clampedX - state.screenX) * this.smoothing;
+      state.screenY += (clampedY - state.screenY) * this.smoothing;
+    }
+
+    // Hysteresis thresholds derived from calibration
+    const span = Math.max(0.25, c.openRatio - c.fistRatio);
+    const fistEnter = c.fistRatio + span * 0.34;
+    const fistExit = c.fistRatio + span * 0.58;
+
+    // Consecutive-frame confirmation (2 frames enter, 2 frames exit)
+    if (!state.isFist) {
+      if (match.curlRatio <= fistEnter) {
+        state.fistConfirmFrames++;
+        if (state.fistConfirmFrames >= 2) {
+          state.isFist = true;
+          state.fistConfirmFrames = 0;
+        }
+      } else {
+        state.fistConfirmFrames = 0;
+      }
+    } else {
+      if (match.curlRatio >= fistExit) {
+        state.openConfirmFrames++;
+        if (state.openConfirmFrames >= 2) {
+          state.isFist = false;
+          state.openConfirmFrames = 0;
+        }
+      } else {
+        state.openConfirmFrames = 0;
+      }
+    }
+  }
+
+  _drawOverlay() {
+    if (!this.ctx || !this.canvasEl) return;
+    const w = this.canvasEl.width;
+    const h = this.canvasEl.height;
+    const ctx = this.ctx;
+
+    ctx.clearRect(0, 0, w, h);
+
+    // Draw mirrored video frame
+    ctx.save();
+    ctx.translate(w, 0);
+    ctx.scale(-1, 1);
+    ctx.drawImage(this.videoEl, 0, 0, w, h);
+    ctx.restore();
+
+    const drawHand = (handState, color) => {
+      if (!handState.detected || !handState.landmarks) return;
+      const lm = handState.landmarks;
+
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2;
+      for (const [a, b] of HAND_CONNECTIONS) {
+        ctx.beginPath();
+        ctx.moveTo((1 - lm[a].x) * w, lm[a].y * h);
+        ctx.lineTo((1 - lm[b].x) * w, lm[b].y * h);
+        ctx.stroke();
+      }
+
+      ctx.fillStyle = handState.isFist ? '#ef4444' : color;
+      for (let i = 0; i < lm.length; i++) {
+        ctx.beginPath();
+        ctx.arc((1 - lm[i].x) * w, lm[i].y * h, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    };
+
+    drawHand(this.hands.left, '#38bdf8');
+    drawHand(this.hands.right, '#f97316');
+  }
+
+  /**
+   * Sample current hand ratios for Calibration steps
+   */
+  sampleOpenPalm() {
+    const vals = [];
+    if (this.hands.left.detected) vals.push(this.hands.left.curlRatio);
+    if (this.hands.right.detected) vals.push(this.hands.right.curlRatio);
+    if (vals.length) {
+      this.calibration.openRatio = vals.reduce((a, b) => a + b, 0) / vals.length;
+      return true;
+    }
+    return false;
+  }
+
+  sampleClosedFist() {
+    const vals = [];
+    if (this.hands.left.detected) vals.push(this.hands.left.curlRatio);
+    if (this.hands.right.detected) vals.push(this.hands.right.curlRatio);
+    if (vals.length) {
+      this.calibration.fistRatio = vals.reduce((a, b) => a + b, 0) / vals.length;
+      return true;
+    }
+    return false;
+  }
+
+  expandRangeSample() {
+    for (const h of [this.hands.left, this.hands.right]) {
+      if (!h.detected) continue;
+      this.calibration.minX = Math.min(this.calibration.minX, h.rawX);
+      this.calibration.maxX = Math.max(this.calibration.maxX, h.rawX);
+      this.calibration.minY = Math.min(this.calibration.minY, h.rawY);
+      this.calibration.maxY = Math.max(this.calibration.maxY, h.rawY);
+    }
+  }
+}
