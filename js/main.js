@@ -556,9 +556,45 @@ class AOTGameApp {
     this.dom.startOverlay.classList.remove('hidden');
   }
 
+  _createSurveySoldierDummy() {
+    const g = new THREE.Group();
+    const cloakMat = new THREE.MeshLambertMaterial({ color: 0x1f4d2e }); // Survey Corps green cape
+    const jacketMat = new THREE.MeshLambertMaterial({ color: 0xc29b6b });
+    const pantsMat = new THREE.MeshLambertMaterial({ color: 0xf1ece1 });
+    const skinMat = new THREE.MeshLambertMaterial({ color: 0xf0c7a8 });
+    const hairMat = new THREE.MeshLambertMaterial({ color: 0x2b211a });
+
+    const legs = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.9, 0.36), pantsMat);
+    legs.position.set(0, -0.55, 0);
+    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.85, 0.42), jacketMat);
+    torso.position.set(0, 0.3, 0);
+    const cloak = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.95, 0.16), cloakMat);
+    cloak.position.set(0, 0.28, -0.24);
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.56, 0.56), skinMat);
+    head.position.set(0, 1.02, 0);
+    const hair = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.22, 0.6), hairMat);
+    hair.position.set(0, 1.24, -0.02);
+
+    g.add(legs, torso, cloak, head, hair);
+    g.scale.setScalar(1.35);
+    return g;
+  }
+
+  _cleanupDevourDummy() {
+    if (this._devourSoldier) {
+      this.scene.remove(this._devourSoldier);
+      this._devourSoldier = null;
+    }
+    if (this.physics && this.physics.rig) {
+      this.physics.rig.visible = true;
+    }
+  }
+
   _triggerDevourSequence(titan) {
     this.state = 'devoured';
-    this.devourAnimTimer = 1.85;
+    this.devourElapsed = 0;
+    this.devourDuration = 2.85;
+    this.devourBiteDone = false;
     this.input.setActive(false);
     this.sound.setGasLoop(false);
     this.sound.playDevour();
@@ -568,13 +604,19 @@ class AOTGameApp {
     this.physics.releaseWire('right', true);
     this.physics.screenShake = 1.4;
 
+    this._cleanupDevourDummy();
+    this._devourSoldier = this._createSurveySoldierDummy();
+    this._devourSoldier.visible = false; // Shown when cutting to 3rd-person observer cam!
+    this.scene.add(this._devourSoldier);
+
     this.dom.grabWarning.classList.add('hidden');
-    this.dom.dangerVignette.style.opacity = '0.95';
-    this._showFeedback('거인에게 포식당했습니다! (DEVOURED)', 'critical', 2.0);
+    this.dom.dangerVignette.style.opacity = '0.88';
+    this._showFeedback('거인에게 포식당했습니다! (DEVOURED)', 'critical', 2.8);
     this._devourTitan = titan;
   }
 
   finishSession() {
+    this._cleanupDevourDummy();
     this.state = 'report';
     this.input.setActive(false);
     this.sound.setGasLoop(false);
@@ -1065,17 +1107,71 @@ class AOTGameApp {
     } else if (this.state === 'playing') {
       this._updatePlaying(dt);
     } else if (this.state === 'devoured') {
-      this.devourAnimTimer -= dt;
+      this.devourElapsed += dt;
+      this.world.updateParticles(dt);
+
       if (this._devourTitan) {
+        const t = this._devourTitan;
         const mouthPos = new THREE.Vector3();
-        this._devourTitan.eyeMesh.getWorldPosition(mouthPos);
-        mouthPos.y -= 0.7;
-        this.camera.position.lerp(mouthPos, Math.min(1, dt * 3.5));
-        this.camera.lookAt(mouthPos);
-        this.camera.position.x += (Math.random() - 0.5) * 0.45;
-        this.camera.position.y += (Math.random() - 0.5) * 0.45;
+        t.eyeMesh.getWorldPosition(mouthPos);
+        mouthPos.y -= 0.75 * t.scale;
+
+        if (this.devourElapsed < 1.05) {
+          // PHASE 1: First-person terror — dragged straight toward Titan's jaws
+          this.camera.position.lerp(mouthPos, Math.min(1, dt * 3.8));
+          this.camera.lookAt(mouthPos);
+          this.camera.position.x += (Math.random() - 0.5) * 0.45;
+          this.camera.position.y += (Math.random() - 0.5) * 0.45;
+          t.rightArm.rotation.x = THREE.MathUtils.lerp(t.rightArm.rotation.x, -2.0, dt * 5);
+        } else {
+          // PHASE 2: Cut to 3rd-person Observer Camera watching the Titan devour the soldier!
+          if (this.physics && this.physics.rig) this.physics.rig.visible = false;
+          this.dom.dangerVignette.style.opacity = '0.35';
+
+          const p2 = THREE.MathUtils.clamp((this.devourElapsed - 1.05) / 1.0, 0, 1); // 0..1 lift to mouth
+          const yaw = t.root.rotation.y;
+          const fwdX = Math.sin(yaw);
+          const fwdZ = Math.cos(yaw);
+          const rightX = Math.cos(yaw);
+          const rightZ = -Math.sin(yaw);
+
+          // Dramatic low-angle observer camera orbiting slightly to front-right of Titan
+          const orbit = (this.devourElapsed - 1.05) * 0.28;
+          const camX = t.root.position.x + (fwdX * 13.5 + rightX * (9.5 + Math.sin(orbit) * 3)) * t.scale;
+          const camZ = t.root.position.z + (fwdZ * 13.5 + rightZ * (9.5 + Math.sin(orbit) * 3)) * t.scale;
+          const camY = 10.5 * t.scale;
+          this.camera.position.set(camX, camY, camZ);
+          this.camera.lookAt(mouthPos.x, mouthPos.y - 0.5 * t.scale, mouthPos.z);
+
+          // Titan raises right hand up to its mouth
+          t.rightArm.rotation.x = THREE.MathUtils.lerp(-1.55, -2.65, p2);
+          t.headGroup.rotation.x = p2 > 0.85 ? -0.28 : 0.12;
+
+          // Position Survey Corps soldier lifting into Titan's jaws
+          if (this._devourSoldier) {
+            if (p2 < 0.96) {
+              this._devourSoldier.visible = true;
+              const startHand = new THREE.Vector3(
+                t.root.position.x + (fwdX * 4.4 + rightX * 2.3) * t.scale,
+                9.2 * t.scale,
+                t.root.position.z + (fwdZ * 4.4 + rightZ * 2.3) * t.scale
+              );
+              this._devourSoldier.position.lerpVectors(startHand, mouthPos, p2);
+              this._devourSoldier.rotation.y = yaw + Math.PI;
+              this._devourSoldier.rotation.z = Math.sin(this.devourElapsed * 18) * 0.28; // Struggling!
+            } else if (!this.devourBiteDone) {
+              // CHOMP! Soldier disappears into jaws + crimson & steam burst!
+              this.devourBiteDone = true;
+              this._devourSoldier.visible = false;
+              this.world.emitParticles(mouthPos, 24, 0xdc2626, 14, 0.85, 1.3);
+              this.world.emitParticles(mouthPos, 14, 0xf8fafc, 9, 0.95, 1.4);
+              this.dom.dangerVignette.style.opacity = '0.9';
+            }
+          }
+        }
       }
-      if (this.devourAnimTimer <= 0) {
+
+      if (this.devourElapsed >= this.devourDuration) {
         this.finishSession();
       }
     } else if (this.state === 'menu') {
