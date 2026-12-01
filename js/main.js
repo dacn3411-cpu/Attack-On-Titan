@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import { SoundEngine } from './audio.js?v=20';
 import { WalledCityWorld } from './world.js?v=22';
-import { TitanManager } from './titans.js?v=20';
+import { TitanManager } from './titans.js?v=25';
 import { ODMPhysics } from './physics.js?v=24';
 import { VMISystem } from './vmi.js?v=15';
-import { HandTracker } from './handTracker.js?v=24';
+import { HandTracker } from './handTracker.js?v=25';
 import { InputController } from './input.js';
 
 /**
@@ -883,7 +883,7 @@ class AOTGameApp {
     this.raycaster.setFromCamera(this.ndc, this.camera);
 
     const preset = this.titans.getPreset();
-    const assistRadius = this.physics.assistMode ? preset.aimAssistRadius : 0.028;
+    const assistRadius = this.physics.assistMode ? preset.aimAssistRadius : 0.020;
     const proj = new THREE.Vector3();
 
     // 1. Magnetic Aim Assist for Titan Nape & Eye Weakpoints
