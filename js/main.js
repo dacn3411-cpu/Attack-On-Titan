@@ -60,6 +60,8 @@ class AOTGameApp {
       sensSlider: document.getElementById('sensitivity-slider'),
       sensValue: document.getElementById('sensitivity-value'),
       startBtn: document.getElementById('btn-start'),
+      recalibrateBtn: document.getElementById('btn-recalibrate'),
+      pauseRecalibrateBtn: document.getElementById('btn-pause-recalibrate'),
       // Calibration
       calibTitle: document.getElementById('calib-step-title'),
       calibDesc: document.getElementById('calib-step-desc'),
@@ -201,7 +203,9 @@ class AOTGameApp {
     });
 
     this.dom.startBtn.addEventListener('click', () => this.handleStartClicked());
-    this.dom.calibSkipBtn.addEventListener('click', () => this._beginGameplay());
+    this.dom.recalibrateBtn.addEventListener('click', () => this.handleRecalibrateClicked(false));
+    this.dom.pauseRecalibrateBtn.addEventListener('click', () => this.handleRecalibrateClicked(true));
+    this.dom.calibSkipBtn.addEventListener('click', () => this._finishCalibration());
 
     this.dom.assistBtn.addEventListener('click', () => {
       this.physics.assistMode = !this.physics.assistMode;
@@ -270,6 +274,46 @@ class AOTGameApp {
     }
   }
 
+  async handleRecalibrateClicked(fromPause = false) {
+    this._hideError();
+    this.sound.init();
+    this._selectInputMode('webcam');
+    this.calibReturnToPause = fromPause;
+
+    const btn = fromPause ? this.dom.pauseRecalibrateBtn : this.dom.recalibrateBtn;
+    const origText = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = '웹캠 준비 중...';
+    try {
+      await this.handTracker.init();
+      this.handTracker.resetCalibration();
+      this.handTracker.start();
+      this.dom.webcamBox.classList.remove('hidden');
+      this.dom.pauseOverlay.classList.add('hidden');
+      this._startCalibration();
+    } catch (err) {
+      this._showError(err.message);
+      if (fromPause) this.returnToMenu();
+    } finally {
+      btn.disabled = false;
+      btn.textContent = origText;
+    }
+  }
+
+  _finishCalibration() {
+    this.dom.calibOverlay.classList.add('hidden');
+    if (this.calibReturnToPause) {
+      this.calibReturnToPause = false;
+      this.input.setMode('webcam');
+      this.dom.reticleRight.classList.remove('hidden');
+      this.dom.tabletControls.classList.add('hidden');
+      this.resumeGame();
+      this._showFeedback('웹캠 손 재보정 완료!', 'success', 1.8);
+    } else {
+      this._beginGameplay();
+    }
+  }
+
   _startCalibration() {
     this.state = 'calibrating';
     this.calibStep = 1;
@@ -332,7 +376,7 @@ class AOTGameApp {
       this.handTracker.expandRangeSample();
       this.dom.calibBar.style.width = `${Math.min(100, (this.calibTimer / 2.2) * 100)}%`;
       if (this.calibTimer >= 2.2) {
-        this._beginGameplay();
+        this._finishCalibration();
       }
     }
   }

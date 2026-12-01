@@ -284,21 +284,41 @@ export class HandTracker {
     const h = this.canvasEl.height;
     const ctx = this.ctx;
 
-    ctx.clearRect(0, 0, w, h);
+    // Hands-only dark tactical canvas (no raw camera video / face shown)
+    ctx.fillStyle = '#0c1116';
+    ctx.fillRect(0, 0, w, h);
 
-    // Draw mirrored video frame
-    ctx.save();
-    ctx.translate(w, 0);
-    ctx.scale(-1, 1);
-    ctx.drawImage(this.videoEl, 0, 0, w, h);
-    ctx.restore();
+    // Subtle tactical grid
+    ctx.strokeStyle = 'rgba(111, 132, 88, 0.16)';
+    ctx.lineWidth = 1;
+    for (let x = 24; x < w; x += 24) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, h);
+      ctx.stroke();
+    }
+    for (let y = 24; y < h; y += 24) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(w, y);
+      ctx.stroke();
+    }
 
-    const drawHand = (handState, color) => {
+    // Center L/R divider
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.25)';
+    ctx.beginPath();
+    ctx.moveTo(w * 0.5, 0);
+    ctx.lineTo(w * 0.5, h);
+    ctx.stroke();
+
+    const drawHand = (handState, color, label) => {
       if (!handState.detected || !handState.landmarks) return;
       const lm = handState.landmarks;
 
-      ctx.strokeStyle = color;
-      ctx.lineWidth = 2;
+      // Hand skeleton bones
+      ctx.strokeStyle = handState.isFist ? '#ef4444' : color;
+      ctx.lineWidth = 3;
+      ctx.lineCap = 'round';
       for (const [a, b] of HAND_CONNECTIONS) {
         ctx.beginPath();
         ctx.moveTo((1 - lm[a].x) * w, lm[a].y * h);
@@ -306,16 +326,36 @@ export class HandTracker {
         ctx.stroke();
       }
 
-      ctx.fillStyle = handState.isFist ? '#ef4444' : color;
+      // 21 landmark joints
+      ctx.fillStyle = handState.isFist ? '#fecaca' : '#f8fafc';
       for (let i = 0; i < lm.length; i++) {
         ctx.beginPath();
-        ctx.arc((1 - lm[i].x) * w, lm[i].y * h, 2.5, 0, Math.PI * 2);
+        ctx.arc((1 - lm[i].x) * w, lm[i].y * h, i === 0 ? 4 : 2.8, 0, Math.PI * 2);
         ctx.fill();
       }
+
+      // State badge above wrist
+      const wx = Math.max(24, Math.min(w - 24, (1 - lm[0].x) * w));
+      const wy = Math.max(14, lm[0].y * h - 10);
+      ctx.font = 'bold 10px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = handState.isFist ? '#fca5a5' : color;
+      ctx.fillText(`${label} ${handState.isFist ? '주먹' : '펼침'}`, wx, wy);
     };
 
-    drawHand(this.hands.left, '#38bdf8');
-    drawHand(this.hands.right, '#f97316');
+    drawHand(this.hands.left, '#38bdf8', 'L');
+    drawHand(this.hands.right, '#f97316', 'R');
+  }
+
+  resetCalibration() {
+    this.calibration = {
+      openRatio: 1.55,
+      fistRatio: 0.92,
+      minX: 0.45,
+      maxX: 0.55,
+      minY: 0.45,
+      maxY: 0.55,
+    };
   }
 
   /**
