@@ -131,32 +131,34 @@ export class VMISystem {
       : 0.7;
     const aimScore = Math.max(0, Math.min(30, Math.round(accRatio * 30)));
 
-    // 2. 2-Stage Reaction Time (20 pts)
+    // 2. 2-Stage Reaction Time (20 pts — calibrated for 3D city flight & webcam pipeline)
     const avgAim = this.getAvgAimRT();
     const avgMotor = this.getAvgMotorRT();
     const aimRtScore = avgAim === 0 ? 10 : Math.round(
-      THREE.MathUtils.clamp((1800 - avgAim) / (1800 - 400), 0, 1) * 12
+      THREE.MathUtils.clamp((2400 - avgAim) / (2400 - 700), 0, 1) * 12
     );
-    const motorRtScore = avgMotor === 0 ? 6 : Math.round(
-      THREE.MathUtils.clamp((1000 - avgMotor) / (1000 - 220), 0, 1) * 8
+    const motorRtScore = avgMotor === 0 ? 7 : Math.round(
+      THREE.MathUtils.clamp((1200 - avgMotor) / (1200 - 350), 0, 1) * 8
     );
     const rtScore = Math.max(0, Math.min(20, aimRtScore + motorRtScore));
 
-    // 3. Wire & Bilateral Control (20 pts)
-    const totalWires = m.leftWires + m.rightWires;
-    const comboPts = Math.min(12, m.maxCombo * 2 + m.escapes * 2);
-    const wirePts = Math.min(8, Math.round(Math.min(1, totalWires / 12) * 8));
+    // 3. Wire & Control Mastery (20 pts — scaled to totalTitans so 1-shot-1-kill is rewarded, never penalized!)
+    const killRatio = totalTitans > 0 ? Math.min(1, m.napeKills / totalTitans) : 0;
+    const comboRatio = totalTitans > 0 ? Math.min(1, (m.maxCombo + m.escapes) / totalTitans) : 0;
+    const comboPts = Math.round(comboRatio * 12);
+    const wireGoal = Math.max(1, totalTitans);
+    const wirePts = Math.min(8, Math.round(Math.min(1, m.wireConnectSuccess / wireGoal) * 8));
     const controlScore = Math.max(0, Math.min(20, comboPts + wirePts));
 
-    // 4. Visual Tracking (15 pts)
-    const trackRatio = m.trackingFramesTotal > 30
-      ? Math.min(1, (m.trackingFramesLocked / m.trackingFramesTotal) * 3.2)
-      : 0.5;
+    // 4. Visual Tracking (15 pts — accounts for fast clean kills)
+    const rawTrack = m.trackingFramesTotal > 20
+      ? (m.trackingFramesLocked / m.trackingFramesTotal) * 4.2
+      : 0.6;
+    const trackRatio = Math.min(1, rawTrack + killRatio * 0.25);
     const trackingScore = Math.max(0, Math.min(15, Math.round(trackRatio * 15)));
 
-    // 5. Weakpoint Precision (15 pts)
-    const killRatio = totalTitans > 0 ? m.napeKills / totalTitans : 0;
-    const weakpointScore = Math.min(15, Math.round(killRatio * 12 + m.eyeStuns * 1.5));
+    // 5. Weakpoint Precision (15 pts — full 15/15 for clearing all Titans; eye stuns give bonus up to 15)
+    const weakpointScore = Math.min(15, Math.round(killRatio * 15 + m.eyeStuns * 1.5));
 
     const totalScore = Math.min(100, aimScore + rtScore + controlScore + trackingScore + weakpointScore);
     const grade = m.devoured
