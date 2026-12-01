@@ -167,7 +167,7 @@ export class ODMPhysics {
   /**
    * Attach wire to a validated Raycast world point with high-impact spark & shockwave ring
    */
-  attachWire(side, worldPoint, attachedTitan = null) {
+  attachWire(side, worldPoint, attachedTitan = null, dualSound = false) {
     const w = this.wires[side];
     const dist = this.position.distanceTo(worldPoint);
     if (dist > this.maxWireLength || dist < 2) return false;
@@ -191,6 +191,9 @@ export class ODMPhysics {
     this.world.emitParticles(worldPoint, 10, 0xfef08a, 14, 0.34, 0.85);
     this.world.emitParticles(worldPoint, 8, accentColor, 11, 0.38, 0.9);
     this.sound.playWireShoot(side);
+    if (dualSound) {
+      setTimeout(() => this.sound.playWireShoot(side === 'left' ? 'right' : 'left'), 48);
+    }
     return true;
   }
 
@@ -303,6 +306,9 @@ export class ODMPhysics {
       if (dist < 0.5) continue;
       const dir = toAnchor.divideScalar(dist);
 
+      // Distance-proportional & ramp-up winch surge (farther anchor / longer reel = faster exhilarating pull!)
+      const distBoost = 1 + THREE.MathUtils.clamp(dist / 65, 0, 1.35) + THREE.MathUtils.clamp(w.holdTime * 0.45, 0, 0.55);
+
       if (w.attachedTitan) {
         // Direct high-speed homing pull straight into Titan head/neck + damp sideways pendulum dangling!
         const speedAlong = this.velocity.dot(dir);
@@ -314,11 +320,11 @@ export class ODMPhysics {
         this.velocity.y -= lateralY * damp;
         this.velocity.z -= lateralZ * damp;
 
-        this.velocity.addScaledVector(dir, 82.0 * dt);
+        this.velocity.addScaledVector(dir, 78.0 * distBoost * dt);
       } else {
-        // Building swing physics (with gentle sway damping when close to anchor)
-        w.restLength = Math.max(this.minWireLength, w.restLength - 28.0 * dt);
-        this.velocity.addScaledVector(dir, this.wirePullAccel * dt);
+        // Building swing physics with distance-proportional winch surge
+        w.restLength = Math.max(this.minWireLength, w.restLength - (28.0 * distBoost) * dt);
+        this.velocity.addScaledVector(dir, this.wirePullAccel * distBoost * dt);
 
         if (dist > w.restLength) {
           const stretch = dist - w.restLength;

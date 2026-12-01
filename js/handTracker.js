@@ -30,7 +30,7 @@ export class HandTracker {
 
     // Smoothing & Sensitivity (adjustable via HUD slider)
     this.smoothing = 0.32;
-    this.sensitivity = 1.25;
+    this.sensitivity = 0.90;
     this.deadzone = 0.012;
 
     // Calibration baselines (normalized finger-tip to palm-center ratio)

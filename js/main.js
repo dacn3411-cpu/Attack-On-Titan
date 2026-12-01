@@ -2,9 +2,9 @@ import * as THREE from 'three';
 import { SoundEngine } from './audio.js?v=20';
 import { WalledCityWorld } from './world.js?v=22';
 import { TitanManager } from './titans.js?v=20';
-import { ODMPhysics } from './physics.js?v=22';
+import { ODMPhysics } from './physics.js?v=24';
 import { VMISystem } from './vmi.js?v=15';
-import { HandTracker } from './handTracker.js?v=22';
+import { HandTracker } from './handTracker.js?v=24';
 import { InputController } from './input.js';
 
 /**
@@ -949,7 +949,8 @@ class AOTGameApp {
       this._showFeedback('긴급 탈출 성공! +150', 'success', 1.2);
     }
 
-    const connected = this.physics.attachWire(side, rayHit.point, rayHit.titan);
+    const dualSound = this.inputMode === 'webcam1';
+    const connected = this.physics.attachWire(side, rayHit.point, rayHit.titan, dualSound);
     this.vmi.recordWireAttempt(side, connected, rayHit.titan);
   }
 

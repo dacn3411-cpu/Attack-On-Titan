@@ -2050,3 +2050,32 @@ html, body {
     flex: 1;
   }
 }
+
+/* High-Contrast Crisp Reticle Visibility */
+.reticle {
+  border-width: 3px !important;
+  box-shadow: 0 0 0 1.5px rgba(0, 0, 0, 0.85), 0 0 8px rgba(0, 0, 0, 0.55) !important;
+}
+.reticle.left {
+  color: #38bdf8 !important;
+  border-color: #38bdf8 !important;
+}
+.reticle.right {
+  color: #fb923c !important;
+  border-color: #fb923c !important;
+}
+.reticle::before {
+  width: 14px !important;
+  height: 2.5px !important;
+  box-shadow: 0 0 2px rgba(0, 0, 0, 0.9);
+}
+.reticle::after {
+  width: 2.5px !important;
+  height: 14px !important;
+  box-shadow: 0 0 2px rgba(0, 0, 0, 0.9);
+}
+.reticle.locked {
+  border-color: #ff2e3b !important;
+  color: #ff2e3b !important;
+  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.9), 0 0 14px rgba(255, 46, 59, 0.85) !important;
+}
