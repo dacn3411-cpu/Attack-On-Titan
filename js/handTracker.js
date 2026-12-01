@@ -197,8 +197,8 @@ export class HandTracker {
       else rightMatch = h;
     }
 
-    this._updateSingleHand(this.hands.left, leftMatch);
-    this._updateSingleHand(this.hands.right, rightMatch);
+    this._updateSingleHand(this.hands.left, leftMatch, 'left');
+    this._updateSingleHand(this.hands.right, rightMatch, 'right');
   }
 
   getPrimaryHand() {
@@ -224,10 +224,9 @@ export class HandTracker {
     return (sum / tipIndices.length) / scale;
   }
 
-  _updateSingleHand(state, match) {
+  _updateSingleHand(state, match, side = 'left') {
     if (!match) {
       state.lostFrames++;
-      // Safely auto-release wire if hand leaves camera frame
       if (state.lostFrames >= 3) {
         state.detected = false;
         state.isFist = false;
@@ -245,9 +244,24 @@ export class HandTracker {
     state.curlRatio = match.curlRatio;
     state.landmarks = match.lm;
 
-    // Normalize using calibrated movement range + sensitivity
     const c = this.calibration;
-    const normX = (match.palmX - c.minX) / Math.max(0.15, c.maxX - c.minX);
+    let normX;
+    if (!this.singleHandMode) {
+      // Ergonomic overlap: Left hand reaches 0.04..0.72 from comfortable left side;
+      // Right hand reaches 0.28..0.96 from comfortable right side (no need to smash hands together!)
+      if (side === 'left') {
+        const minL = Math.min(c.minX, 0.12);
+        const t = (match.palmX - minL) / Math.max(0.22, 0.48 - minL);
+        normX = 0.04 + Math.max(0, Math.min(1, t)) * 0.68;
+      } else {
+        const maxR = Math.max(c.maxX, 0.88);
+        const t = (match.palmX - 0.52) / Math.max(0.22, maxR - 0.52);
+        normX = 0.28 + Math.max(0, Math.min(1, t)) * 0.68;
+      }
+    } else {
+      normX = (match.palmX - c.minX) / Math.max(0.15, c.maxX - c.minX);
+    }
+
     const normY = (match.palmY - c.minY) / Math.max(0.15, c.maxY - c.minY);
     const scaledX = 0.5 + (normX - 0.5) * this.sensitivity;
     const scaledY = 0.5 + (normY - 0.5) * this.sensitivity;

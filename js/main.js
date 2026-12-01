@@ -9,16 +9,15 @@ import { InputController } from './input.js';
 
 /**
  * Attack on Titan: Omni-Directional Mobility (ODM) VMI Training
- * Main Application Entry & 60fps Game Loop
+ * Unified Titan Hunt Mode with 3 Distinct Difficulty Tiers, Devour Sequence, and BGM Support
  */
 class AOTGameApp {
   constructor() {
-    this.state = 'menu'; // 'menu' | 'calibrating' | 'playing' | 'paused' | 'report'
-    this.gameMode = 'combined'; // 'hunt' | 'vmi' | 'combined'
-    this.inputMode = 'webcam1'; // 'webcam1' | 'webcam' | 'pc' | 'tablet'
-    this.difficulty = 1;
-    this.sessionDuration = 90;  // seconds
-    this.timeRemaining = 90;
+    this.state = 'menu'; // 'menu' | 'calibrating' | 'playing' | 'devoured' | 'paused' | 'report'
+    this.difficultyTier = 'easy'; // 'easy' | 'normal' | 'hard'
+    this.inputMode = 'webcam1';   // 'webcam1' | 'webcam' | 'pc' | 'tablet'
+    this.sessionDuration = 120;   // seconds
+    this.timeRemaining = 120;
 
     this.lastFrameTime = performance.now();
     this.fpsAccum = 0;
@@ -26,12 +25,14 @@ class AOTGameApp {
     this.fpsDisplay = 60;
 
     this.raycaster = new THREE.Raycaster();
-    this.raycaster.far = 160;
+    this.raycaster.far = 185;
     this.ndc = new THREE.Vector2();
 
     this.feedbackTimer = 0;
     this.calibStep = 0;
     this.calibTimer = 0;
+    this.calibReturnToPause = false;
+    this.devourAnimTimer = 0;
 
     this._cacheDOM();
     this._initThree();
@@ -45,18 +46,20 @@ class AOTGameApp {
     this.dom = {
       canvas: document.getElementById('game-canvas'),
       speedLines: document.getElementById('speed-lines'),
-      // Menus & Overlays
+      dangerVignette: document.getElementById('danger-vignette'),
+      grabWarning: document.getElementById('grab-warning'),
+      grabTimerText: document.getElementById('grab-timer-text'),
+      grabBarFill: document.getElementById('grab-bar-fill'),
+      // Overlays
       startOverlay: document.getElementById('start-overlay'),
       calibOverlay: document.getElementById('calibration-overlay'),
       pauseOverlay: document.getElementById('pause-overlay'),
       reportOverlay: document.getElementById('report-overlay'),
       errorBanner: document.getElementById('error-banner'),
       errorText: document.getElementById('error-text'),
-      // Start Controls
-      modeBtns: document.querySelectorAll('[data-game-mode]'),
+      // Start Menu Controls
+      diffBtns: document.querySelectorAll('[data-difficulty]'),
       inputBtns: document.querySelectorAll('[data-input-mode]'),
-      diffSlider: document.getElementById('difficulty-slider'),
-      diffValue: document.getElementById('difficulty-value'),
       sensSlider: document.getElementById('sensitivity-slider'),
       sensValue: document.getElementById('sensitivity-value'),
       startBtn: document.getElementById('btn-start'),
@@ -97,6 +100,7 @@ class AOTGameApp {
       tabRight: document.getElementById('tab-btn-right'),
       tabBoost: document.getElementById('tab-btn-boost'),
       // Action buttons
+      bgmBtn: document.getElementById('btn-bgm'),
       assistBtn: document.getElementById('btn-assist'),
       muteBtn: document.getElementById('btn-mute'),
       pauseBtn: document.getElementById('btn-pause'),
@@ -107,6 +111,7 @@ class AOTGameApp {
       reportRestartBtn: document.getElementById('btn-report-restart'),
       reportMenuBtn: document.getElementById('btn-report-menu'),
       // Report fields
+      reportTitle: document.getElementById('report-title'),
       reportTotal: document.getElementById('report-total-score'),
       reportGrade: document.getElementById('report-grade'),
       reportBars: document.getElementById('report-bars'),
@@ -150,7 +155,7 @@ class AOTGameApp {
     this.world = new WalledCityWorld(this.scene);
     this.titans = new TitanManager(this.scene, this.world);
     this.physics = new ODMPhysics(this.scene, this.camera, this.world, this.sound);
-    this.vmi = new VMISystem(this.scene, this.world.textures.oreBlock);
+    this.vmi = new VMISystem();
     this.handTracker = new HandTracker(this.dom.webcamVideo, this.dom.webcamCanvas);
     this.input = new InputController(this.dom.canvas, this.handTracker);
     this.input.bindTabletButtons(this.dom.tabLeft, this.dom.tabRight, this.dom.tabBoost);
@@ -159,41 +164,34 @@ class AOTGameApp {
       else if (this.state === 'paused') this.resumeGame();
     };
 
-    // Auto-detect touch devices for default convenience
     if ('ontouchstart' in window && window.innerWidth <= 1180) {
       this._selectInputMode('tablet');
     }
 
-    // Safe auto-pause on tab switch
     document.addEventListener('visibilitychange', () => {
       if (document.hidden && this.state === 'playing') {
         this.pauseGame();
       }
     });
 
-    // Initial scenic camera on the 150m wall
     this.physics.resetToWallSpawn();
-    this.titans.spawnEightTitans();
+    this.titans.setDifficultyTier(this.difficultyTier);
+    this.titans.spawnForDifficulty();
   }
 
   _bindUI() {
-    this.dom.modeBtns.forEach((btn) => {
+    this.dom.diffBtns.forEach((btn) => {
       btn.addEventListener('click', () => {
-        this.dom.modeBtns.forEach((b) => b.classList.remove('active'));
+        this.dom.diffBtns.forEach((b) => b.classList.remove('active'));
         btn.classList.add('active');
-        this.gameMode = btn.dataset.gameMode;
+        this.difficultyTier = btn.dataset.difficulty;
+        this.titans.setDifficultyTier(this.difficultyTier);
+        this.vmi.setDifficultyTier(this.difficultyTier);
       });
     });
 
     this.dom.inputBtns.forEach((btn) => {
       btn.addEventListener('click', () => this._selectInputMode(btn.dataset.inputMode));
-    });
-
-    this.dom.diffSlider.addEventListener('input', () => {
-      this.difficulty = Number(this.dom.diffSlider.value);
-      this.dom.diffValue.textContent = `Lv.${this.difficulty}`;
-      this.vmi.setDifficulty(this.difficulty);
-      this.titans.setDifficulty(this.difficulty);
     });
 
     this.dom.sensSlider.addEventListener('input', () => {
@@ -207,15 +205,20 @@ class AOTGameApp {
     this.dom.pauseRecalibrateBtn.addEventListener('click', () => this.handleRecalibrateClicked(true));
     this.dom.calibSkipBtn.addEventListener('click', () => this._finishCalibration());
 
+    this.dom.bgmBtn.addEventListener('click', () => {
+      const on = this.sound.toggleBGM();
+      this.dom.bgmBtn.textContent = on ? '🎵 BGM ON' : '🎵 BGM OFF';
+    });
+
     this.dom.assistBtn.addEventListener('click', () => {
       this.physics.assistMode = !this.physics.assistMode;
       this.dom.assistBtn.textContent = this.physics.assistMode ? '🎯 보조 ON' : '🎯 보조 OFF';
       this._showFeedback(
         this.physics.assistMode
-          ? '비행·자석 조준 보조 ON (완속 낙하 + 락온 확대)'
-          : '비행·자석 조준 보조 OFF (리얼 하드코어 모드)',
+          ? '비행·자석 조준 보조 ON'
+          : '비행·자석 조준 보조 OFF (리얼 모드)',
         'info',
-        1.6
+        1.5
       );
     });
 
@@ -336,12 +339,12 @@ class AOTGameApp {
   _updateCalibUI() {
     const isOne = this.inputMode === 'webcam1';
     const steps = isOne ? {
-      1: ['1/4 한손 인식 확인', '편한 손 하나를 카메라 화면 안에 보여주세요.'],
+      1: ['1/4 한손 인식 확인', '편한 손 하나를 위쪽 스켈레톤 창에 보여주세요.'],
       2: ['2/4 손바닥 펼치기 측정', '손가락을 편 상태를 1.5초간 유지하세요.'],
       3: ['3/4 주먹 쥐기 측정', '주먹을 쥔 상태를 1.5초간 유지하세요.'],
       4: ['4/4 이동 범위 보정', '손을 좌우·상하로 편안하게 움직여 감도를 자동 보정합니다.'],
     } : {
-      1: ['1/4 양손 인식 확인', '카메라 화면 안에 왼손(파랑)과 오른손(주황)을 모두 보여주세요.'],
+      1: ['1/4 양손 인식 확인', '양손을 어깨 너비로 편하게 위쪽 스켈레톤 창에 보여주세요.'],
       2: ['2/4 손바닥 펼치기 측정', '양손 손가락을 활짝 편 상태를 1.5초간 유지하세요.'],
       3: ['3/4 주먹 쥐기 측정', '양손 주먹을 꽉 쥔 상태를 1.5초간 유지하세요.'],
       4: ['4/4 이동 범위 보정', '양손을 좌우·상하로 편안하게 움직여 감도를 자동 보정합니다.'],
@@ -405,6 +408,8 @@ class AOTGameApp {
     this.dom.calibOverlay.classList.add('hidden');
     this.dom.pauseOverlay.classList.add('hidden');
     this.dom.reportOverlay.classList.add('hidden');
+    this.dom.grabWarning.classList.add('hidden');
+    this.dom.dangerVignette.style.opacity = '0';
     this.dom.hud.classList.remove('hidden');
 
     this.dom.tabletControls.classList.toggle('hidden', this.inputMode !== 'tablet');
@@ -413,33 +418,24 @@ class AOTGameApp {
     this.input.setMode(this.inputMode);
     this.input.setActive(true);
 
-    this.vmi.setDifficulty(this.difficulty);
+    // Apply difficulty tier preset cleanly
+    this.titans.setDifficultyTier(this.difficultyTier);
+    this.vmi.setDifficultyTier(this.difficultyTier);
     this.vmi.resetMetrics();
-    this.titans.setDifficulty(this.difficulty);
+
+    // Auto-set flight assist based on difficulty (Easy/Normal ON, Hard OFF by default)
+    this.physics.assistMode = this.difficultyTier !== 'hard';
+    this.dom.assistBtn.textContent = this.physics.assistMode ? '🎯 보조 ON' : '🎯 보조 OFF';
 
     this.physics.resetToWallSpawn();
+    this.titans.spawnForDifficulty();
+    this.sound.startBGM();
 
-    if (this.gameMode === 'vmi') {
-      this.titans.clear();
-      this.vmi.spawnTrainingWave(
-        new THREE.Vector3(0, 42, -10),
-        new THREE.Vector3(0, 0, -1),
-        'vmi'
-      );
-      this._showFeedback('표적 집중 훈련 개시! 파랑=왼손 / 주황=오른손 / 빨강=양손', 'info', 3.0);
-    } else if (this.gameMode === 'hunt') {
-      this.vmi.clearTargets();
-      this.titans.spawnEightTitans();
-      this._showFeedback('성벽 하강! 거인 목덜미(18m/s+) 또는 눈을 공략하라!', 'info', 3.0);
-    } else {
-      this.titans.spawnEightTitans();
-      this.vmi.spawnTrainingWave(
-        new THREE.Vector3(0, 42, -10),
-        new THREE.Vector3(0, 0, -1),
-        'combined'
-      );
-      this._showFeedback('종합 평가 모드! 표적 협응 + 거인 약점 토벌 동시 진행', 'info', 3.0);
-    }
+    const preset = this.titans.getPreset();
+    const intro = this.difficultyTier === 'hard'
+      ? `[${preset.label}] 거인 ${preset.titanCount}마리 출현! 근접 1.2초 내 탈출 실패 시 포식!`
+      : `[${preset.label}] 거인 ${preset.titanCount}마리 토벌 개시! 목덜미와 눈을 공략하라!`;
+    this._showFeedback(intro, this.difficultyTier === 'hard' ? 'danger' : 'info', 3.2);
   }
 
   pauseGame() {
@@ -462,22 +458,49 @@ class AOTGameApp {
     this.state = 'menu';
     this.input.setActive(false);
     this.sound.setGasLoop(false);
+    this.sound.stopBGM();
     this.dom.hud.classList.add('hidden');
     this.dom.pauseOverlay.classList.add('hidden');
     this.dom.reportOverlay.classList.add('hidden');
     this.dom.calibOverlay.classList.add('hidden');
+    this.dom.grabWarning.classList.add('hidden');
+    this.dom.dangerVignette.style.opacity = '0';
     this.dom.webcamBox.classList.remove('calibrating');
     this.dom.startOverlay.classList.remove('hidden');
+  }
+
+  _triggerDevourSequence(titan) {
+    this.state = 'devoured';
+    this.devourAnimTimer = 1.85;
+    this.input.setActive(false);
+    this.sound.setGasLoop(false);
+    this.sound.playDevour();
+    this.vmi.recordDevoured();
+
+    this.physics.releaseWire('left', true);
+    this.physics.releaseWire('right', true);
+    this.physics.screenShake = 1.4;
+
+    this.dom.grabWarning.classList.add('hidden');
+    this.dom.dangerVignette.style.opacity = '0.95';
+    this._showFeedback('거인에게 포식당했습니다! (DEVOURED)', 'critical', 2.0);
+    this._devourTitan = titan;
   }
 
   finishSession() {
     this.state = 'report';
     this.input.setActive(false);
     this.sound.setGasLoop(false);
+    this.sound.stopBGM();
     this.dom.pauseOverlay.classList.add('hidden');
+    this.dom.grabWarning.classList.add('hidden');
+    this.dom.dangerVignette.style.opacity = '0';
     this.dom.reportOverlay.classList.remove('hidden');
 
-    const report = this.vmi.computeReport();
+    const report = this.vmi.computeReport(this.titans.getTotalCount());
+    this.dom.reportTitle.textContent = report.devoured
+      ? '임무 실패 — 거인에게 포식당했습니다'
+      : '조사병단 거인 토벌 · VMI 평가 리포트';
     this.dom.reportTotal.textContent = `${report.totalScore} / 100`;
     this.dom.reportGrade.textContent = report.grade;
 
@@ -498,14 +521,12 @@ class AOTGameApp {
 
     const d = report.details;
     this.dom.reportDetails.innerHTML = `
-      <div><span>조준 시도 / 성공</span><strong>${d.totalAttempts}회 / ${d.successfulHits}회</strong></div>
-      <div><span>와이어 연결률</span><strong>${d.wireRate}%</strong></div>
-      <div><span>시각-조준 도달 RT</span><strong>${d.avgAimRT || '-'} ms</strong></div>
-      <div><span>운동-실행 RT</span><strong>${d.avgMotorRT || '-'} ms</strong></div>
-      <div><span>왼손 / 오른손 성공률</span><strong>${d.leftRate}% / ${d.rightRate}%</strong></div>
-      <div><span>좌우 교대 콤보 성공</span><strong>${d.alternatingSuccesses}회</strong></div>
-      <div><span>목덜미 처치 / 눈 기절</span><strong>${d.napeKills} / ${d.eyeStuns}</strong></div>
-      <div><span>반대 손 오입력 / 최대 콤보</span><strong>${d.misinputs}회 / ${d.maxCombo}x</strong></div>
+      <div><span>난이도</span><strong>${this.titans.getPreset().label}</strong></div>
+      <div><span>거인 목덜미 처치</span><strong>${d.napeKills}</strong></div>
+      <div><span>와이어 연결률</span><strong>${d.wireRate}% (${d.wireTotal})</strong></div>
+      <div><span>시각-조준 / 실행 RT</span><strong>${d.avgAimRT || '-'} / ${d.avgMotorRT || '-'} ms</strong></div>
+      <div><span>눈 기절 타격</span><strong>${d.eyeStuns}회</strong></div>
+      <div><span>위기 탈출 / 최대 콤보</span><strong>${d.escapes}회 / ${d.maxCombo}x</strong></div>
     `;
   }
 
@@ -519,45 +540,20 @@ class AOTGameApp {
     this.ndc.set(screenX * 2 - 1, -(screenY * 2 - 1));
     this.raycaster.setFromCamera(this.ndc, this.camera);
 
-    const assistRadius = this.physics.assistMode ? 0.085 : 0.032; // Normalized screen radius
+    const preset = this.titans.getPreset();
+    const assistRadius = this.physics.assistMode ? preset.aimAssistRadius : 0.028;
     const proj = new THREE.Vector3();
-
-    // 0. Magnetic Aim Assist for VMI Targets (screen-space cone lock-on)
-    let bestVmi = null;
-    let bestVmiDist = assistRadius;
-    for (const t of this.vmi.targets) {
-      if (!t.alive) continue;
-      const dist3d = this.camera.position.distanceTo(t.mesh.position);
-      if (dist3d > 175) continue;
-      proj.copy(t.mesh.position).project(this.camera);
-      if (proj.z > 1) continue; // Behind camera
-      const sx = (proj.x + 1) * 0.5;
-      const sy = (1 - proj.y) * 0.5;
-      const d = Math.hypot(sx - screenX, sy - screenY);
-      if (d < bestVmiDist) {
-        bestVmiDist = d;
-        bestVmi = t;
-      }
-    }
-    if (bestVmi) {
-      return {
-        point: bestVmi.mesh.position.clone(),
-        vmiTarget: bestVmi,
-        titan: null,
-        valid: true,
-      };
-    }
 
     // 1. Magnetic Aim Assist for Titan Nape & Eye Weakpoints
     let bestTitanHit = null;
-    let bestTitanDist = assistRadius * 0.95;
+    let bestTitanDist = assistRadius;
     const wpPos = new THREE.Vector3();
     for (const titan of this.titans.titans) {
       if (!titan.alive) continue;
       for (const mesh of [titan.napeMesh, titan.eyeMesh]) {
         mesh.getWorldPosition(wpPos);
         const dist3d = this.camera.position.distanceTo(wpPos);
-        if (dist3d > 170) continue;
+        if (dist3d > 175) continue;
         proj.copy(wpPos).project(this.camera);
         if (proj.z > 1) continue;
         const sx = (proj.x + 1) * 0.5;
@@ -572,7 +568,6 @@ class AOTGameApp {
     if (bestTitanHit) {
       return {
         point: bestTitanHit.point,
-        vmiTarget: null,
         titan: bestTitanHit.titan,
         valid: true,
       };
@@ -586,12 +581,7 @@ class AOTGameApp {
         const idx = hit.object.userData.titanIndex;
         const titan = this.titans.titans[idx];
         if (titan && titan.alive) {
-          return {
-            point: hit.point,
-            vmiTarget: null,
-            titan,
-            valid: true,
-          };
+          return { point: hit.point, titan, valid: true };
         }
       }
     }
@@ -599,42 +589,26 @@ class AOTGameApp {
     // 3. Ultra-fast O(N) AABB Raycast for Buildings & Outer Walls
     const worldPoint = this.world.raycastBuildings(this.raycaster.ray, 185);
     if (worldPoint) {
-      return {
-        point: worldPoint,
-        vmiTarget: null,
-        titan: null,
-        valid: true,
-      };
+      return { point: worldPoint, titan: null, valid: true };
     }
 
-    return { point: null, vmiTarget: null, titan: null, valid: false };
+    return { point: null, titan: null, valid: false };
   }
 
-  _handleFireWire(side, rayHit, isBothBoost = false) {
+  _handleFireWire(side, rayHit) {
     if (!rayHit.valid) {
-      this.vmi.recordWireAttempt(false);
+      this.vmi.recordWireAttempt(side, false, null);
       return;
     }
 
-    // Check VMI Target evaluation
-    if (rayHit.vmiTarget) {
-      const handArg = this.inputMode === 'webcam1' ? 'any' : (isBothBoost ? 'both' : side);
-      const res = this.vmi.evaluateHit(handArg, rayHit.vmiTarget);
-      if (res.misinput) {
-        this.sound.playMisinput();
-        this._showFeedback(res.message, 'danger', 1.4);
-        return;
-      }
-      if (res.hit) {
-        this.sound.playTargetHit(this.vmi.metrics.combo);
-        this.world.emitParticles(rayHit.point, 10, side === 'left' ? 0x38bdf8 : 0xf97316, 12, 0.45, 1.0);
-        this._showFeedback(res.message, 'success', 1.3);
-        this.physics.launchUpward(42);
-      }
+    if (this.titans.escapeGrab()) {
+      this.vmi.recordEscape();
+      this.physics.launchUpward(26);
+      this._showFeedback('긴급 탈출 성공! +150', 'success', 1.2);
     }
 
     const connected = this.physics.attachWire(side, rayHit.point, rayHit.titan);
-    this.vmi.recordWireAttempt(connected);
+    this.vmi.recordWireAttempt(side, connected, rayHit.titan);
   }
 
   _updatePlaying(dt) {
@@ -647,37 +621,34 @@ class AOTGameApp {
 
     const ctrl = this.input.poll();
 
-    // Raycast for Left & Right reticles
     const hitL = this._raycastScreenPoint(ctrl.leftPos.x, ctrl.leftPos.y);
     const hitR = ctrl.mode === 'webcam'
       ? this._raycastScreenPoint(ctrl.rightPos.x, ctrl.rightPos.y)
       : hitL;
 
-    // Update Reticle UI Positions & Lock-on state
-    this._positionReticle(this.dom.reticleLeft, ctrl.leftPos.x, ctrl.leftPos.y, hitL.valid, hitL.vmiTarget || hitL.titan);
+    // Record combat VMI lock & tracking
+    this.vmi.recordFrameLock(hitL.titan || hitR.titan);
+
+    this._positionReticle(this.dom.reticleLeft, ctrl.leftPos.x, ctrl.leftPos.y, hitL.valid, hitL.titan);
     if (ctrl.mode === 'webcam') {
-      this._positionReticle(this.dom.reticleRight, ctrl.rightPos.x, ctrl.rightPos.y, hitR.valid, hitR.vmiTarget || hitR.titan);
+      this._positionReticle(this.dom.reticleRight, ctrl.rightPos.x, ctrl.rightPos.y, hitR.valid, hitR.titan);
     }
 
-    // Handle Wire Firing / Release / Booster
     if (ctrl.boostPressed) {
       this.sound.playGasBurst();
-      this.physics.launchUpward(36);
-      // If aiming at a red 'both' target, evaluate immediately
-      if (hitL.vmiTarget && hitL.vmiTarget.handType === 'both') {
-        this._handleFireWire('left', hitL, true);
-      } else if (hitR.vmiTarget && hitR.vmiTarget.handType === 'both') {
-        this._handleFireWire('right', hitR, true);
+      this.physics.launchUpward(22);
+      if (this.titans.escapeGrab()) {
+        this.vmi.recordEscape();
+        this._showFeedback('부스터 긴급 탈출! +150', 'success', 1.2);
       }
     }
 
-    if (ctrl.leftPressed) this._handleFireWire('left', hitL, ctrl.boostDown);
+    if (ctrl.leftPressed) this._handleFireWire('left', hitL);
     if (ctrl.leftReleased) this.physics.releaseWire('left');
 
-    if (ctrl.rightPressed) this._handleFireWire('right', hitR, ctrl.boostDown);
+    if (ctrl.rightPressed) this._handleFireWire('right', hitR);
     if (ctrl.rightReleased) this.physics.releaseWire('right');
 
-    // Physics Step
     this.physics.update(dt, {
       lookDeltaX: ctrl.lookDeltaX,
       lookDeltaY: ctrl.lookDeltaY,
@@ -692,57 +663,57 @@ class AOTGameApp {
 
     const speed = this.physics.getSpeed();
 
-    // VMI System Update & Wave Respawn
-    if (this.gameMode !== 'hunt') {
-      this.vmi.update(dt, this.camera, hitL.vmiTarget, hitR.vmiTarget);
-      if (this.vmi.getAliveCount() === 0) {
-        this.vmi.spawnTrainingWave(
-          this.physics.position,
-          this.physics.getForwardVector(),
-          this.gameMode
-        );
-      }
-    }
+    // Titans Update & Grab/Devour/Slash Events
+    const titanEvents = this.titans.update(
+      dt,
+      this.physics.position,
+      this.physics.prevPosition,
+      speed
+    );
 
-    // Titans Update & Auto-Slash Events
-    if (this.gameMode !== 'vmi') {
-      const titanEvents = this.titans.update(
-        dt,
-        this.physics.position,
-        this.physics.prevPosition,
-        speed
-      );
-      for (const ev of titanEvents) {
-        if (ev.type === 'nape_kill') {
-          this.physics.triggerSlash(0.55);
-          this.physics.launchUpward(52);
-          this.sound.playBladeSlash(true);
-          this.vmi.recordTitanHit('nape');
-          this._showFeedback("CRITICAL HIT! TITAN'S NAPE DESTROYED!", 'critical', 2.4);
-          if (this.titans.getAliveCount() === 0) {
-            setTimeout(() => {
-              if (this.state === 'playing') this.finishSession();
-            }, 1600);
-          }
-        } else if (ev.type === 'eye_stun') {
-          this.physics.triggerSlash(0.3);
-          this.physics.launchUpward(44);
-          this.sound.playBladeSlash(false);
-          this.vmi.recordTitanHit('eye');
-          this._showFeedback("CRITICAL HIT! TITAN'S EYE DAMAGED! STUNNED FOR 5 SECONDS!", 'stun', 2.4);
-        } else if (ev.type === 'titan_warning') {
-          this.sound.playWarning();
-          this._showFeedback('경고! 거인의 팔 공격 범위 — 즉시 회피 기동!', 'danger', 1.2);
+    for (const ev of titanEvents) {
+      if (ev.type === 'nape_kill') {
+        this.physics.triggerSlash(0.55);
+        this.physics.launchUpward(38);
+        this.sound.playBladeSlash(true);
+        this.vmi.recordTitanHit('nape');
+        this._showFeedback("CRITICAL HIT! TITAN'S NAPE DESTROYED!", 'critical', 2.2);
+        if (this.titans.getAliveCount() === 0) {
+          setTimeout(() => {
+            if (this.state === 'playing') this.finishSession();
+          }, 1500);
         }
+      } else if (ev.type === 'eye_stun') {
+        this.physics.triggerSlash(0.3);
+        this.physics.launchUpward(30);
+        this.sound.playBladeSlash(false);
+        this.vmi.recordTitanHit('eye');
+        this._showFeedback("CRITICAL HIT! TITAN'S EYE DAMAGED! STUNNED 5s!", 'stun', 2.2);
+      } else if (ev.type === 'titan_warning') {
+        this.sound.playWarning();
+      } else if (ev.type === 'devoured') {
+        this._triggerDevourSequence(ev.titan);
+        return;
       }
     }
 
-    // Particles & Speed Lines
+    // Grab Danger HUD & Crimson Vignette
+    const danger = this.titans.grabDanger;
+    if (danger > 0.05) {
+      this.dom.grabWarning.classList.remove('hidden');
+      this.dom.grabBarFill.style.width = `${Math.round(danger * 100)}%`;
+      const remSec = Math.max(0, (1 - danger) * this.titans.getPreset().grabDuration);
+      this.dom.grabTimerText.textContent = `거인에게 잡히기 직전! 와이어/부스터로 탈출! (${remSec.toFixed(1)}초)`;
+      this.dom.dangerVignette.style.opacity = (danger * 0.78).toFixed(2);
+    } else {
+      this.dom.grabWarning.classList.add('hidden');
+      this.dom.dangerVignette.style.opacity = '0';
+    }
+
     this.world.updateParticles(dt);
-    const speedOpacity = THREE.MathUtils.clamp((speed - 22) / 38, 0, 0.75);
+    const speedOpacity = THREE.MathUtils.clamp((speed - 22) / 38, 0, 0.7);
     this.dom.speedLines.style.opacity = speedOpacity.toFixed(2);
 
-    // Feedback fade
     if (this.feedbackTimer > 0) {
       this.feedbackTimer -= dt;
       if (this.feedbackTimer <= 0) {
@@ -753,11 +724,11 @@ class AOTGameApp {
     this._updateHUD(speed);
   }
 
-  _positionReticle(el, sx, sy, valid, lockedTarget) {
+  _positionReticle(el, sx, sy, valid, lockedTitan) {
     el.style.left = `${(sx * 100).toFixed(2)}%`;
     el.style.top = `${(sy * 100).toFixed(2)}%`;
     el.classList.toggle('valid', valid);
-    el.classList.toggle('locked', Boolean(lockedTarget));
+    el.classList.toggle('locked', Boolean(lockedTitan));
   }
 
   _updateHUD(speed) {
@@ -801,7 +772,6 @@ class AOTGameApp {
     const dt = Math.min(0.05, (now - this.lastFrameTime) / 1000);
     this.lastFrameTime = now;
 
-    // FPS counter
     this.fpsAccum += dt;
     this.fpsFrames++;
     if (this.fpsAccum >= 0.5) {
@@ -814,8 +784,21 @@ class AOTGameApp {
       this._tickCalibration(dt);
     } else if (this.state === 'playing') {
       this._updatePlaying(dt);
+    } else if (this.state === 'devoured') {
+      this.devourAnimTimer -= dt;
+      if (this._devourTitan) {
+        const mouthPos = new THREE.Vector3();
+        this._devourTitan.eyeMesh.getWorldPosition(mouthPos);
+        mouthPos.y -= 0.7;
+        this.camera.position.lerp(mouthPos, Math.min(1, dt * 3.5));
+        this.camera.lookAt(mouthPos);
+        this.camera.position.x += (Math.random() - 0.5) * 0.45;
+        this.camera.position.y += (Math.random() - 0.5) * 0.45;
+      }
+      if (this.devourAnimTimer <= 0) {
+        this.finishSession();
+      }
     } else if (this.state === 'menu') {
-      // Subtle scenic camera sway atop the 150m wall
       this.camera.position.set(Math.sin(now * 0.00025) * 6, 152, 52);
       this.camera.lookAt(0, 12, -160);
     }

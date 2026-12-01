@@ -57,6 +57,7 @@ export class ODMPhysics {
       active: false,
       anchor: new THREE.Vector3(),
       restLength: 60,
+      holdTime: 0,
       reelingIn: false,
       retractProgress: 0,
       retractEnd: new THREE.Vector3(),
@@ -152,6 +153,7 @@ export class ODMPhysics {
     w.active = true;
     w.anchor.copy(worldPoint);
     w.restLength = Math.max(this.minWireLength, dist * 0.88);
+    w.holdTime = 0;
     w.retractProgress = 0;
     w.attachedTitan = attachedTitan;
 
@@ -165,14 +167,19 @@ export class ODMPhysics {
   releaseWire(side, silent = false) {
     const w = this.wires[side];
     if (!w.active) return;
+    const held = w.holdTime;
     w.active = false;
     w.retractProgress = 1.0;
     w.retractEnd.copy(w.anchor);
     w.attachedTitan = null;
 
-    // Big slingshot upward vault after wire movement so player rockets high above rooftops
+    // Proportional upward vault: short tap -> gentle hop (14..18), long fast swing -> high launch (34..38)
     if (!silent) {
-      this.launchUpward(42);
+      const timeFactor = THREE.MathUtils.clamp((held - 0.12) / 0.68, 0, 1);
+      const speedFactor = THREE.MathUtils.clamp((this.getSpeed() - 12) / 30, 0, 1);
+      const charge = Math.max(timeFactor, speedFactor * 0.85);
+      const vaultImpulse = THREE.MathUtils.lerp(13, 37, charge);
+      this.launchUpward(vaultImpulse);
       this.sound.playWireRelease();
     }
   }
@@ -250,6 +257,7 @@ export class ODMPhysics {
     let lateralTorque = 0;
 
     for (const w of activeWires) {
+      w.holdTime += dt;
       const toAnchor = new THREE.Vector3().subVectors(w.anchor, this.position);
       const dist = toAnchor.length();
       if (dist < 0.5) continue;

@@ -268,4 +268,127 @@ export class SoundEngine {
     osc.start(t);
     osc.stop(t + 0.19);
   }
+
+  /** Dramatic Titan grab & devour crunch SFX */
+  playDevour() {
+    if (!this._canPlay()) return;
+    const t = this.ctx.currentTime;
+
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(140, t);
+    osc.frequency.exponentialRampToValueAtTime(36, t + 0.65);
+    gain.gain.setValueAtTime(0.35, t);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.7);
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start(t);
+    osc.stop(t + 0.72);
+
+    const bufLen = Math.floor(this.ctx.sampleRate * 0.3);
+    const buf = this.ctx.createBuffer(1, bufLen, this.ctx.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < bufLen; i++) {
+      d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / bufLen, 1.4);
+    }
+    const noise = this.ctx.createBufferSource();
+    noise.buffer = buf;
+    const lp = this.ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(900, t);
+    const nGain = this.ctx.createGain();
+    nGain.gain.setValueAtTime(0.38, t);
+    nGain.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
+    noise.connect(lp);
+    lp.connect(nGain);
+    nGain.connect(this.ctx.destination);
+    noise.start(t);
+  }
+
+  // ---- BGM System (supports custom ./audio/bgm.mp3 + procedural battle fallback) ----
+
+  startBGM() {
+    if (this.bgmMuted) return;
+    if (this.bgmAudio) {
+      this.bgmAudio.play().catch(() => {});
+      return;
+    }
+    const audio = new Audio('./audio/bgm.mp3');
+    audio.loop = true;
+    audio.volume = 0.45;
+    audio.addEventListener('canplaythrough', () => {
+      if (!this.bgmMuted && this.bgmAudio === audio) {
+        this._stopSynthBGM();
+        audio.play().catch(() => {});
+      }
+    }, { once: true });
+    audio.addEventListener('error', () => {
+      this.bgmAudio = null;
+      if (!this.bgmMuted) this._startSynthBGM();
+    }, { once: true });
+    this.bgmAudio = audio;
+    audio.load();
+  }
+
+  stopBGM() {
+    if (this.bgmAudio) this.bgmAudio.pause();
+    this._stopSynthBGM();
+  }
+
+  toggleBGM() {
+    this.bgmMuted = !this.bgmMuted;
+    if (this.bgmMuted) this.stopBGM();
+    else this.startBGM();
+    return !this.bgmMuted;
+  }
+
+  _startSynthBGM() {
+    if (this._bgmTimer || this.bgmMuted) return;
+    this.init();
+    const notes = [146.83, 146.83, 174.61, 164.81, 130.81, 146.83, 196.0, 174.61];
+    let step = 0;
+    this._bgmTimer = setInterval(() => {
+      if (this.muted || this.bgmMuted || !this.ctx || this.ctx.state !== 'running') return;
+      const t = this.ctx.currentTime;
+      const freq = notes[step % notes.length];
+
+      const osc = this.ctx.createOscillator();
+      const filter = this.ctx.createBiquadFilter();
+      const gain = this.ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(freq, t);
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(520, t);
+      gain.gain.setValueAtTime(0.055, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
+      osc.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.25);
+
+      if (step % 2 === 0) {
+        const kick = this.ctx.createOscillator();
+        const kGain = this.ctx.createGain();
+        kick.type = 'sine';
+        kick.frequency.setValueAtTime(95, t);
+        kick.frequency.exponentialRampToValueAtTime(36, t + 0.14);
+        kGain.gain.setValueAtTime(0.09, t);
+        kGain.gain.exponentialRampToValueAtTime(0.001, t + 0.15);
+        kick.connect(kGain);
+        kGain.connect(this.ctx.destination);
+        kick.start(t);
+        kick.stop(t + 0.16);
+      }
+      step++;
+    }, 260);
+  }
+
+  _stopSynthBGM() {
+    if (this._bgmTimer) {
+      clearInterval(this._bgmTimer);
+      this._bgmTimer = null;
+    }
+  }
 }
