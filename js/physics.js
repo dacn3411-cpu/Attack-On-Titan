@@ -276,11 +276,15 @@ export class ODMPhysics {
         }
       }
 
-      if (w.attachedTitan && w.attachedTitan.alive && dist < 45) {
+      if (w.attachedTitan && w.attachedTitan.alive && dist < 48) {
         const napeTarget = new THREE.Vector3();
         w.attachedTitan.napeMesh.getWorldPosition(napeTarget);
+        // Arc slightly above the Titan's shoulder so front grapples vault over the head into the nape!
+        if (this.position.y < napeTarget.y + 3.5) {
+          this.velocity.y += 18.0 * dt;
+        }
         const toNape = napeTarget.sub(this.position).normalize();
-        this.velocity.addScaledVector(toNape, 28.0 * dt);
+        this.velocity.addScaledVector(toNape, 34.0 * dt);
       }
 
       lateralTorque += right.dot(dir);

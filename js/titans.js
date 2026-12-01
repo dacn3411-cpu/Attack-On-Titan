@@ -12,7 +12,7 @@ export const DIFFICULTY_PRESETS = {
     label: '초급 · 훈련병',
     titanCount: 5,
     speedMult: 0.55,
-    turnRate: 0.42,
+    turnRate: 0.35,
     napeRadius: 6.2,
     eyeRadius: 5.2,
     reqSpeed: 8,
@@ -25,7 +25,7 @@ export const DIFFICULTY_PRESETS = {
     label: '중급 · 조사병단',
     titanCount: 8,
     speedMult: 1.05,
-    turnRate: 0.78,
+    turnRate: 0.55,
     napeRadius: 4.8,
     eyeRadius: 4.2,
     reqSpeed: 12,
@@ -37,14 +37,14 @@ export const DIFFICULTY_PRESETS = {
   hard: {
     label: '고급 · 리바이반',
     titanCount: 12,
-    speedMult: 1.75,
-    turnRate: 1.35,
-    napeRadius: 3.6,
-    eyeRadius: 3.4,
-    reqSpeed: 16,
+    speedMult: 1.65,
+    turnRate: 0.72,
+    napeRadius: 4.0,
+    eyeRadius: 3.8,
+    reqSpeed: 14,
     grabEnabled: true,
-    grabDuration: 1.2,
-    aimAssistRadius: 0.042,
+    grabDuration: 1.35,
+    aimAssistRadius: 0.048,
     abnormalRatio: 0.45,
   },
 };
@@ -304,10 +304,12 @@ export class TitanManager {
           let diff = targetYaw - t.root.rotation.y;
           while (diff > Math.PI) diff -= Math.PI * 2;
           while (diff < -Math.PI) diff += Math.PI * 2;
-          t.root.rotation.y += Math.sign(diff) * Math.min(Math.abs(diff), dt * p.turnRate);
+          // Abnormals charge forward with heavy momentum (harder to turn sharply -> flanks expose their nape!)
+          const effTurn = t.isAbnormal ? p.turnRate * 0.65 : p.turnRate;
+          t.root.rotation.y += Math.sign(diff) * Math.min(Math.abs(diff), dt * effTurn);
 
           t.animPhase += dt * (t.isAbnormal ? 5.2 : 3.1) * speedMult;
-          const step = (t.isAbnormal ? 6.5 : 3.5) * speedMult * dt;
+          const step = (t.isAbnormal ? 6.2 : 3.4) * speedMult * dt;
           t.root.position.x = THREE.MathUtils.clamp(
             t.root.position.x + Math.sin(t.root.rotation.y) * step,
             -18,
@@ -323,9 +325,13 @@ export class TitanManager {
           t.leftArm.rotation.x = (t.isAbnormal ? -1.4 : -0.6) + Math.sin(t.animPhase) * 0.4;
           t.rightArm.rotation.x = (t.isAbnormal ? -1.4 : -0.6) - Math.sin(t.animPhase) * 0.4;
         } else if (t.state === 'attack') {
-          // Face player & reach out to grab!
+          // Turn slowly during grab lunge instead of instant 180-degree snap
           const targetYaw = Math.atan2(toPlayer.x, toPlayer.z);
-          t.root.rotation.y = targetYaw;
+          let diff = targetYaw - t.root.rotation.y;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          t.root.rotation.y += Math.sign(diff) * Math.min(Math.abs(diff), dt * p.turnRate * 0.8);
+
           t.animPhase += dt * 6.5;
           t.leftArm.rotation.x = -1.85 + Math.sin(t.animPhase) * 0.35;
           t.rightArm.rotation.x = -1.85 - Math.sin(t.animPhase) * 0.35;
