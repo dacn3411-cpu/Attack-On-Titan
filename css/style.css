@@ -1803,3 +1803,250 @@ html, body {
   will-change: transform;
   transition: border-color 0.08s ease;
 }
+
+/* ==========================================================================
+   /unslop — Clean, Restrained, Handcrafted Survey Corps Title Screen
+   Zero gradient text, zero grid lines, zero glowing borders, generous whitespace
+   ========================================================================== */
+.unslop-overlay {
+  background: rgba(12, 15, 14, 0.76) !important;
+}
+
+.unslop-menu {
+  max-width: 640px !important;
+  padding: 28px 30px 26px !important;
+  background: #141917 !important;
+  border: 1px solid rgba(232, 220, 196, 0.16) !important;
+  border-radius: 10px !important;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.72) !important;
+}
+
+.unslop-menu::before,
+.unslop-menu::after {
+  display: none !important;
+}
+
+.unslop-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid rgba(232, 220, 196, 0.1);
+}
+
+.unslop-brand {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.unslop-crest {
+  width: 58px;
+  height: auto;
+  flex-shrink: 0;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.55));
+}
+
+.unslop-eyebrow {
+  font-family: 'Cinzel', serif;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  color: #b79c68;
+  margin-bottom: 4px;
+}
+
+.unslop-title {
+  font-family: 'Noto Serif KR', 'Pretendard', serif;
+  font-size: 24px;
+  font-weight: 900;
+  color: #f4eee1;
+  letter-spacing: -0.4px;
+  line-height: 1.2;
+}
+
+.unslop-desc {
+  font-size: 13px;
+  color: #9aa59f;
+  margin-top: 4px;
+}
+
+.unslop-util-btn {
+  background: transparent;
+  border: 1px solid rgba(232, 220, 196, 0.2);
+  color: #d6cbb5;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 6px 11px;
+  border-radius: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.unslop-util-btn:hover {
+  background: rgba(232, 220, 196, 0.08);
+  border-color: rgba(232, 220, 196, 0.38);
+}
+
+.unslop-section {
+  margin-top: 20px;
+}
+
+.unslop-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: #a8b2ac;
+  letter-spacing: 0.3px;
+  margin-bottom: 8px;
+}
+
+.unslop-grid-4 {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+.unslop-card {
+  appearance: none;
+  background: #1b221f;
+  border: 1px solid rgba(232, 220, 196, 0.1);
+  border-radius: 8px;
+  padding: 12px 14px;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+
+.unslop-card strong {
+  display: block;
+  font-size: 14px;
+  font-weight: 700;
+  color: #ece6da;
+  margin-bottom: 3px;
+}
+
+.unslop-card span {
+  display: block;
+  font-size: 12px;
+  color: #8f9b95;
+}
+
+.unslop-card:hover {
+  background: #222b27;
+  border-color: rgba(232, 220, 196, 0.26);
+}
+
+.unslop-card.active {
+  background: #23362b;
+  border-color: #c9a662;
+}
+
+.unslop-card.active strong {
+  color: #fffaf0;
+}
+
+.unslop-card.active span {
+  color: #c7d4cc;
+}
+
+.unslop-card-danger.active {
+  background: #361d1d;
+  border-color: #d65454;
+}
+
+.unslop-slider-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 20px;
+  padding: 12px 14px;
+  background: #1b221f;
+  border: 1px solid rgba(232, 220, 196, 0.1);
+  border-radius: 8px;
+}
+
+.unslop-slider-row input[type="range"] {
+  flex: 1;
+  accent-color: #c9a662;
+}
+
+.unslop-val {
+  min-width: 44px;
+  text-align: right;
+  font-size: 13px;
+  font-weight: 700;
+  color: #f4eee1;
+}
+
+.unslop-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px solid rgba(232, 220, 196, 0.1);
+}
+
+.unslop-primary {
+  flex: 1;
+  padding: 13px 20px;
+  background: #284b36 !important;
+  border: 1px solid #c9a662 !important;
+  border-radius: 8px !important;
+  color: #fffaf0 !important;
+  font-size: 15px !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.4px;
+  cursor: pointer;
+  box-shadow: none !important;
+  transition: background 0.15s ease;
+}
+
+.unslop-primary:hover:not(:disabled) {
+  background: #336145 !important;
+}
+
+.unslop-footer-utils {
+  display: flex;
+  gap: 8px;
+}
+
+.unslop-ghost {
+  padding: 12px 14px;
+  background: #1b221f;
+  border: 1px solid rgba(232, 220, 196, 0.16);
+  border-radius: 8px;
+  color: #d6cbb5;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.unslop-ghost:hover {
+  background: #242d29;
+  border-color: rgba(232, 220, 196, 0.34);
+}
+
+@media (max-width: 600px) {
+  .unslop-menu {
+    padding: 20px 18px !important;
+  }
+  .unslop-grid-4 {
+    grid-template-columns: 1fr;
+  }
+  .unslop-footer {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .unslop-footer-utils {
+    justify-content: stretch;
+  }
+  .unslop-ghost {
+    flex: 1;
+  }
+}

@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;900&family=Noto+Serif+KR:wght@600;700;900&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
-  <link rel="stylesheet" href="./css/style.css" />
+  <link rel="stylesheet" href="./css/style.css?v=23" />
   <script type="importmap">
     {
       "imports": {
@@ -34,132 +34,82 @@
     </div>
   </div>
 
-  <!-- START MENU OVERLAY -->
-  <div id="start-overlay" class="overlay">
-    <div class="tactical-card command-card">
-      <div class="card-corner tl"></div>
-      <div class="card-corner tr"></div>
-      <div class="card-corner bl"></div>
-      <div class="card-corner br"></div>
-
-      <div class="command-header">
-        <div class="emblem-wrap" aria-hidden="true">
-          <img src="./assets/survey_corps_crest.png" alt="조사병단 자유의 날개 문장" class="wings-emblem-img" />
-        </div>
-
-        <div class="header-text">
-          <div class="badge-row">
-            <span class="badge-corp">ATTACK ON TITAN // 進撃の巨人</span>
-            <button id="btn-menu-bgm" type="button" class="menu-bgm-btn">🎵 BGM ON</button>
+  <!-- START MENU OVERLAY (Unslopped Editorial Survey Corps Title Screen) -->
+  <div id="start-overlay" class="overlay unslop-overlay">
+    <div class="tactical-card command-card unslop-menu">
+      <header class="unslop-header">
+        <div class="unslop-brand">
+          <img src="./assets/survey_corps_crest.png" alt="조사병단 문장" class="unslop-crest" />
+          <div>
+            <p class="unslop-eyebrow">SURVEY CORPS · VMI TRAINING</p>
+            <h1 class="unslop-title">조사병단 거인 토벌 훈련</h1>
+            <p class="unslop-desc">입체기동장치 눈-손 협응(VMI) 3D 훈련 프로그램</p>
           </div>
-          <h1 class="card-title aot-hero-title">조사병단 거인 토벌 훈련</h1>
-          <p class="aot-motto">― 심장을 바쳐라! (SHINZOU WO SASAGEYO) ―</p>
-          <p class="card-sub">
-            입체기동장치(ODM)로 성벽 도시 상공을 기동하며 거인의 머리·목 약점을 정밀 조준해 베어내는 눈-손 협응(VMI) 훈련입니다.
-          </p>
         </div>
-      </div>
-
-      <!-- Crossed Ultrahard Steel Blade Divider -->
-      <div class="blade-divider" aria-hidden="true">
-        <span class="blade-line left"></span>
-        <svg class="blade-icon" viewBox="0 0 44 20" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <path d="M3 17L19 3L23 5L7 18L3 17Z" fill="#cbd5e1" stroke="#475569" stroke-width="0.8"/>
-          <path d="M41 17L25 3L21 5L37 18L41 17Z" fill="#cbd5e1" stroke="#475569" stroke-width="0.8"/>
-          <rect x="19.5" y="7.5" width="5" height="5" transform="rotate(45 22 10)" fill="#c9a254" stroke="#0c0f11" stroke-width="1"/>
-        </svg>
-        <span class="blade-line right"></span>
-      </div>
+        <button id="btn-menu-bgm" type="button" class="unslop-util-btn">🎵 BGM ON</button>
+      </header>
 
       <div id="error-banner" class="error-banner hidden">
         <span id="error-text"></span>
       </div>
 
-      <div class="section-header">
-        <span class="section-index">01</span>
-        <span class="section-label">훈련 난이도 선택</span>
-        <span class="section-en">EXPEDITION TIER</span>
-        <span class="section-line"></span>
-      </div>
-      <div class="btn-group difficulty-grid">
-        <button class="choice-btn diff-card diff-easy active" data-difficulty="easy">
-          <div class="diff-top">
-            <span class="rank-pill">STAGE 1 // CADET</span>
-            <span class="diff-indicator"></span>
-          </div>
-          <strong>1단계 · 훈련병</strong>
-          <span>거인 5마리 · 느림 · 넓은 판정 · 포식 없음</span>
-        </button>
-
-        <button class="choice-btn diff-card diff-normal" data-difficulty="normal">
-          <div class="diff-top">
-            <span class="rank-pill">STAGE 2 // SCOUT</span>
-            <span class="diff-indicator"></span>
-          </div>
-          <strong>2단계 · 조사병단</strong>
-          <span>거인 8마리 · 보통 속도 · 근접 2.2초 탈출</span>
-        </button>
-
-        <button class="choice-btn diff-card diff-hard" data-difficulty="hard">
-          <div class="diff-top">
-            <span class="rank-pill">STAGE 3 // CAPTAIN</span>
-            <span class="diff-indicator"></span>
-          </div>
-          <strong>3단계 · 분대장 (안개)</strong>
-          <span>거인 10마리(기행종) · 짙은 안개 시야 · 1.5초 탈출</span>
-        </button>
-
-        <button class="choice-btn diff-card diff-master" data-difficulty="master">
-          <div class="diff-top">
-            <span class="rank-pill">STAGE 4 // LEVI SQUAD</span>
-            <span class="diff-indicator"></span>
-          </div>
-          <strong>4단계 · 리바이반 (보스)</strong>
-          <span>거인 12마리 + 25m 보스(2타) · 안개 · 보조 OFF · 1.2초 포식!</span>
-        </button>
-      </div>
-
-      <div class="section-header">
-        <span class="section-index">02</span>
-        <span class="section-label">입력 장치 선택</span>
-        <span class="section-en">ODM CONTROL RIG</span>
-        <span class="section-line"></span>
-      </div>
-      <div class="btn-group input-grid">
-        <button class="choice-btn input-card active" data-input-mode="webcam1">
-          <strong>🖐 웹캠 한손 모드 (추천)</strong>
-          <span>편한 한 손으로 조준·주먹 발사 / 화면 끝으로 시선 회전</span>
-        </button>
-        <button class="choice-btn input-card" data-input-mode="webcam">
-          <strong>🙌 웹캠 양손 모드</strong>
-          <span>왼손·오른손 독립 와이어 조준 + 양손 가스 부스터</span>
-        </button>
-        <button class="choice-btn input-card" data-input-mode="pc">
-          <strong>🖱 PC 마우스+키보드</strong>
-          <span>좌클릭(왼손) · 우클릭(오른손) · Space(부스터) · WASD</span>
-        </button>
-        <button class="choice-btn input-card" data-input-mode="tablet">
-          <strong>📱 태블릿 터치</strong>
-          <span>화면 드래그 시점 회전 + 좌/우/부스터 대형 터치 패드</span>
-        </button>
-      </div>
-
-      <div class="sensitivity-panel">
-        <div class="slider-head">
-          <span class="slider-title">🎯 웹캠 조준 감도 보정 <small class="slider-en">OPTICAL CALIBRATION</small></span>
-          <strong id="sensitivity-value" class="telemetry-val">1.25x</strong>
+      <section class="unslop-section">
+        <h2 class="unslop-label">난이도</h2>
+        <div class="unslop-grid-4">
+          <button class="unslop-card active" data-difficulty="easy">
+            <strong>1단계 · 훈련병</strong>
+            <span>거인 5 · 포식 없음</span>
+          </button>
+          <button class="unslop-card" data-difficulty="normal">
+            <strong>2단계 · 조사병단</strong>
+            <span>거인 8 · 2.2초 탈출</span>
+          </button>
+          <button class="unslop-card" data-difficulty="hard">
+            <strong>3단계 · 분대장</strong>
+            <span>거인 10 · 짙은 안개</span>
+          </button>
+          <button class="unslop-card unslop-card-danger" data-difficulty="master">
+            <strong>4단계 · 리바이반</strong>
+            <span>25m 보스 · 보조 OFF</span>
+          </button>
         </div>
-        <input id="sensitivity-slider" type="range" min="0.7" max="2.0" step="0.05" value="1.25" />
-      </div>
+      </section>
 
-      <div class="action-row deploy-row">
-        <button id="btn-start" class="primary-btn deploy-btn">
-          <span>심장을 바쳐라 · 출격 개시</span>
-          <small>DEPLOY TO SECTOR</small>
-        </button>
-        <button id="btn-recalibrate" class="secondary-btn">🖐 웹캠 재보정</button>
-        <button id="btn-history" class="secondary-btn">📊 역대 기록</button>
-      </div>
+      <section class="unslop-section">
+        <h2 class="unslop-label">조작 방식</h2>
+        <div class="unslop-grid-4">
+          <button class="unslop-card active" data-input-mode="webcam1">
+            <strong>웹캠 한손</strong>
+            <span>추천 · 한 손 조준/발사</span>
+          </button>
+          <button class="unslop-card" data-input-mode="webcam">
+            <strong>웹캠 양손</strong>
+            <span>좌·우 독립 와이어</span>
+          </button>
+          <button class="unslop-card" data-input-mode="pc">
+            <strong>PC 마우스</strong>
+            <span>좌·우클릭 / Space</span>
+          </button>
+          <button class="unslop-card" data-input-mode="tablet">
+            <strong>태블릿 터치</strong>
+            <span>드래그 / 터치 패드</span>
+          </button>
+        </div>
+      </section>
+
+      <section class="unslop-slider-row">
+        <label for="sensitivity-slider" class="unslop-label" style="margin:0;">웹캠 조준 감도</label>
+        <input id="sensitivity-slider" type="range" min="0.7" max="2.0" step="0.05" value="1.25" />
+        <strong id="sensitivity-value" class="unslop-val">1.25x</strong>
+      </section>
+
+      <footer class="unslop-footer">
+        <button id="btn-start" class="unslop-primary">출격 개시</button>
+        <div class="unslop-footer-utils">
+          <button id="btn-recalibrate" type="button" class="unslop-ghost">웹캠 재보정</button>
+          <button id="btn-history" type="button" class="unslop-ghost">역대 기록</button>
+        </div>
+      </footer>
     </div>
   </div>
 
