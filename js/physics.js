@@ -258,33 +258,51 @@ export class ODMPhysics {
 
     for (const w of activeWires) {
       w.holdTime += dt;
+
+      // Keep wire anchor locked onto the moving Titan's head/neck in real time (prevents dangling in empty air!)
+      if (w.attachedTitan) {
+        if (!w.attachedTitan.alive) {
+          this.releaseWire(w.side, true);
+          continue;
+        }
+        w.attachedTitan.napeMesh.getWorldPosition(w.anchor);
+      }
+
       const toAnchor = new THREE.Vector3().subVectors(w.anchor, this.position);
       const dist = toAnchor.length();
       if (dist < 0.5) continue;
       const dir = toAnchor.divideScalar(dist);
 
-      w.restLength = Math.max(this.minWireLength, w.restLength - 28.0 * dt);
-      this.velocity.addScaledVector(dir, this.wirePullAccel * dt);
+      if (w.attachedTitan) {
+        // Direct high-speed homing pull straight into Titan head/neck + damp sideways pendulum dangling!
+        const speedAlong = this.velocity.dot(dir);
+        const lateralX = this.velocity.x - dir.x * speedAlong;
+        const lateralY = this.velocity.y - dir.y * speedAlong;
+        const lateralZ = this.velocity.z - dir.z * speedAlong;
+        const damp = Math.min(1, dt * 6.5);
+        this.velocity.x -= lateralX * damp;
+        this.velocity.y -= lateralY * damp;
+        this.velocity.z -= lateralZ * damp;
 
-      if (dist > w.restLength) {
-        const stretch = dist - w.restLength;
-        this.velocity.addScaledVector(dir, stretch * this.springK * dt);
+        this.velocity.addScaledVector(dir, 82.0 * dt);
+      } else {
+        // Building swing physics (with gentle sway damping when close to anchor)
+        w.restLength = Math.max(this.minWireLength, w.restLength - 28.0 * dt);
+        this.velocity.addScaledVector(dir, this.wirePullAccel * dt);
 
-        const radialVel = this.velocity.dot(dir);
-        if (radialVel < 0) {
-          this.velocity.addScaledVector(dir, -radialVel * 0.92);
+        if (dist > w.restLength) {
+          const stretch = dist - w.restLength;
+          this.velocity.addScaledVector(dir, stretch * this.springK * dt);
+
+          const radialVel = this.velocity.dot(dir);
+          if (radialVel < 0) {
+            this.velocity.addScaledVector(dir, -radialVel * 0.92);
+          }
         }
-      }
-
-      if (w.attachedTitan && w.attachedTitan.alive && dist < 48) {
-        const napeTarget = new THREE.Vector3();
-        w.attachedTitan.napeMesh.getWorldPosition(napeTarget);
-        // Arc slightly above the Titan's shoulder so front grapples vault over the head into the nape!
-        if (this.position.y < napeTarget.y + 3.5) {
-          this.velocity.y += 18.0 * dt;
+        // Prevent wild dangling when lingering right next to a wall anchor
+        if (dist < 7.5) {
+          this.velocity.multiplyScalar(Math.max(0.85, 1 - 3.2 * dt));
         }
-        const toNape = napeTarget.sub(this.position).normalize();
-        this.velocity.addScaledVector(toNape, 34.0 * dt);
       }
 
       lateralTorque += right.dot(dir);

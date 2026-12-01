@@ -162,21 +162,23 @@ export class TitanManager {
     headGroup.add(head, hair);
     root.add(headGroup);
 
-    // A) NAPE WEAKPOINT (Redstone voxel block)
+    // A) HEAD/NECK WEAKPOINT (Glowing Redstone voxel collar + 360-degree beacon ring)
     const napeMat = new THREE.MeshBasicMaterial({
       map: this.world.textures.oreBlock,
       color: 0xff2233,
+      transparent: true,
+      opacity: 0.72,
     });
-    const napeMesh = new THREE.Mesh(new THREE.BoxGeometry(1.9, 1.7, 1.1), napeMat);
-    napeMesh.position.set(0, 12.55, -1.45);
+    const napeMesh = new THREE.Mesh(new THREE.BoxGeometry(2.75, 1.4, 2.75), napeMat);
+    napeMesh.position.set(0, 13.1, 0.1);
     root.add(napeMesh);
 
     const napeRing = new THREE.Mesh(
-      new THREE.RingGeometry(1.25, 1.55, 4),
+      new THREE.RingGeometry(1.75, 2.15, 4),
       new THREE.MeshBasicMaterial({ color: 0xff3b3b, side: THREE.DoubleSide })
     );
     napeRing.rotation.z = Math.PI / 4;
-    napeRing.position.set(0, 12.55, -2.05);
+    napeRing.position.set(0, 13.8, 1.55);
     root.add(napeRing);
 
     // B) EYE SECONDARY WEAKPOINT
@@ -346,23 +348,16 @@ export class TitanManager {
       const pulse = 1 + Math.sin(performance.now() * 0.008) * 0.14;
       t.napeRing.scale.setScalar(pulse);
 
-      // ---- Directional Weakpoint Hitbox Detection ----
-      // Prevents accidental "head-stomp" kills; requires true behind-the-neck VMI approach!
+      // ---- 360-Degree Head/Neck Weakpoint Hitbox (Eye-Hand Aiming Focus) ----
+      // Targetable from front/side/back when aiming & flying at speed; blocks passive slow head-stomp
       t.napeMesh.getWorldPosition(napeWorld);
       t.eyeMesh.getWorldPosition(eyeWorld);
 
-      const titanFwdX = Math.sin(t.root.rotation.y);
-      const titanFwdZ = Math.cos(t.root.rotation.y);
-      const relX = playerPos.x - t.root.position.x;
-      const relZ = playerPos.z - t.root.position.z;
-      const dotFwd = relX * titanFwdX + relZ * titanFwdZ;
-
-      const isBehindTitan = dotFwd < -0.5 * t.scale;
-      const isAtNapeHeight = playerPos.y >= 8.5 * t.scale && playerPos.y <= 14.3 * t.scale;
+      const isNotStomp = playerPos.y <= 15.8 * t.scale && playerPos.y >= 9.0 * t.scale;
       const requiredSpeed = t.state === 'stunned' ? Math.max(6, p.reqSpeed - 4) : p.reqSpeed;
-      const napeDist = this._pointToSegmentDist(napeWorld, prevPlayerPos, playerPos, segDir);
+      const headDist = this._pointToSegmentDist(napeWorld, prevPlayerPos, playerPos, segDir);
 
-      if (isBehindTitan && isAtNapeHeight && napeDist <= p.napeRadius * t.scale && playerSpeed >= requiredSpeed) {
+      if (isNotStomp && headDist <= p.napeRadius * t.scale && playerSpeed >= requiredSpeed) {
         t.alive = false;
         t.state = 'defeated';
         t.napeMesh.visible = false;
@@ -378,10 +373,9 @@ export class TitanManager {
         continue;
       }
 
-      const isInFrontOfTitan = dotFwd > 0.3 * t.scale;
-      if (t.state !== 'stunned' && isInFrontOfTitan) {
+      if (t.state !== 'stunned') {
         const eyeDist = this._pointToSegmentDist(eyeWorld, prevPlayerPos, playerPos, segDir);
-        if (eyeDist <= p.eyeRadius * t.scale && playerSpeed >= 5) {
+        if (eyeDist <= p.eyeRadius * t.scale && playerSpeed >= 5 && playerSpeed < requiredSpeed) {
           t.state = 'stunned';
           t.stunTimer = 5.0;
           if (this.grabbingTitan === t) {
