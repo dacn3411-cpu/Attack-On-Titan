@@ -346,13 +346,23 @@ export class TitanManager {
       const pulse = 1 + Math.sin(performance.now() * 0.008) * 0.14;
       t.napeRing.scale.setScalar(pulse);
 
-      // ---- Weakpoint Hitbox Detection ----
+      // ---- Directional Weakpoint Hitbox Detection ----
+      // Prevents accidental "head-stomp" kills; requires true behind-the-neck VMI approach!
       t.napeMesh.getWorldPosition(napeWorld);
       t.eyeMesh.getWorldPosition(eyeWorld);
 
+      const titanFwdX = Math.sin(t.root.rotation.y);
+      const titanFwdZ = Math.cos(t.root.rotation.y);
+      const relX = playerPos.x - t.root.position.x;
+      const relZ = playerPos.z - t.root.position.z;
+      const dotFwd = relX * titanFwdX + relZ * titanFwdZ;
+
+      const isBehindTitan = dotFwd < -0.5 * t.scale;
+      const isAtNapeHeight = playerPos.y >= 8.5 * t.scale && playerPos.y <= 14.3 * t.scale;
       const requiredSpeed = t.state === 'stunned' ? Math.max(6, p.reqSpeed - 4) : p.reqSpeed;
       const napeDist = this._pointToSegmentDist(napeWorld, prevPlayerPos, playerPos, segDir);
-      if (napeDist <= p.napeRadius * t.scale && playerSpeed >= requiredSpeed) {
+
+      if (isBehindTitan && isAtNapeHeight && napeDist <= p.napeRadius * t.scale && playerSpeed >= requiredSpeed) {
         t.alive = false;
         t.state = 'defeated';
         t.napeMesh.visible = false;
@@ -368,7 +378,8 @@ export class TitanManager {
         continue;
       }
 
-      if (t.state !== 'stunned') {
+      const isInFrontOfTitan = dotFwd > 0.3 * t.scale;
+      if (t.state !== 'stunned' && isInFrontOfTitan) {
         const eyeDist = this._pointToSegmentDist(eyeWorld, prevPlayerPos, playerPos, segDir);
         if (eyeDist <= p.eyeRadius * t.scale && playerSpeed >= 5) {
           t.state = 'stunned';
