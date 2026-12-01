@@ -1526,3 +1526,21 @@ html, body {
   border-color: #f3d68b;
   box-shadow: 0 8px 28px rgba(185, 28, 28, 0.65), inset 0 1px 0 rgba(255, 245, 210, 0.5);
 }
+
+.menu-bgm-btn {
+  background: rgba(20, 26, 22, 0.9);
+  border: 1px solid rgba(201, 162, 84, 0.55);
+  color: #ece2cc;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 3px;
+  cursor: pointer;
+  letter-spacing: 0.4px;
+  transition: all 0.15s ease;
+}
+
+.menu-bgm-btn:hover {
+  border-color: #f3d68b;
+  background: rgba(41, 74, 55, 0.85);
+}

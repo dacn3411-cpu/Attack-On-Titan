@@ -39,62 +39,112 @@ export class SoundEngine {
     return true;
   }
 
-  /** Metallic wire hook launch sound */
+  /** Realistic mechanical ODM pneumatic anchor launch + steel cable zip + metal clank */
   playWireShoot(side = 'left') {
     if (!this._canPlay()) return;
     const t = this.ctx.currentTime;
+    const sr = this.ctx.sampleRate;
 
-    // Metallic ping + zip
-    const osc = this.ctx.createOscillator();
-    const gain = this.ctx.createGain();
-    osc.type = 'sawtooth';
-    const baseFreq = side === 'left' ? 920 : 1040;
-    osc.frequency.setValueAtTime(baseFreq, t);
-    osc.frequency.exponentialRampToValueAtTime(220, t + 0.14);
+    // 1. Pneumatic compressed-gas shot transient (0..0.09s)
+    const shotLen = Math.floor(sr * 0.11);
+    const shotBuf = this.ctx.createBuffer(1, shotLen, sr);
+    const sd = shotBuf.getChannelData(0);
+    for (let i = 0; i < shotLen; i++) {
+      sd[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / shotLen, 1.8);
+    }
+    const shotSrc = this.ctx.createBufferSource();
+    shotSrc.buffer = shotBuf;
+    const shotHp = this.ctx.createBiquadFilter();
+    shotHp.type = 'highpass';
+    shotHp.frequency.setValueAtTime(1400, t);
+    const shotGain = this.ctx.createGain();
+    shotGain.gain.setValueAtTime(0.24, t);
+    shotGain.gain.exponentialRampToValueAtTime(0.001, t + 0.11);
+    shotSrc.connect(shotHp);
+    shotHp.connect(shotGain);
+    shotGain.connect(this.ctx.destination);
+    shotSrc.start(t);
 
-    gain.gain.setValueAtTime(0.14, t);
-    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
+    // 2. High-speed steel cable spool zip (0.01..0.18s)
+    const zipLen = Math.floor(sr * 0.18);
+    const zipBuf = this.ctx.createBuffer(1, zipLen, sr);
+    const zd = zipBuf.getChannelData(0);
+    for (let i = 0; i < zipLen; i++) {
+      zd[i] = (Math.random() * 2 - 1) * Math.sin((i / zipLen) * Math.PI);
+    }
+    const zipSrc = this.ctx.createBufferSource();
+    zipSrc.buffer = zipBuf;
+    const zipBp = this.ctx.createBiquadFilter();
+    zipBp.type = 'bandpass';
+    zipBp.Q.value = 3.2;
+    const startHz = side === 'left' ? 3100 : 3500;
+    zipBp.frequency.setValueAtTime(startHz, t + 0.01);
+    zipBp.frequency.exponentialRampToValueAtTime(950, t + 0.18);
+    const zipGain = this.ctx.createGain();
+    zipGain.gain.setValueAtTime(0.18, t + 0.01);
+    zipGain.gain.exponentialRampToValueAtTime(0.001, t + 0.19);
+    zipSrc.connect(zipBp);
+    zipBp.connect(zipGain);
+    zipGain.connect(this.ctx.destination);
+    zipSrc.start(t + 0.01);
 
-    const filter = this.ctx.createBiquadFilter();
-    filter.type = 'bandpass';
-    filter.frequency.setValueAtTime(1800, t);
-    filter.Q.value = 1.6;
+    // 3. Heavy metallic grapple hook clank on impact (+0.07s)
+    const clankT = t + 0.07;
+    const thump = this.ctx.createOscillator();
+    const thumpG = this.ctx.createGain();
+    thump.type = 'sine';
+    thump.frequency.setValueAtTime(175, clankT);
+    thump.frequency.exponentialRampToValueAtTime(52, clankT + 0.09);
+    thumpG.gain.setValueAtTime(0.24, clankT);
+    thumpG.gain.exponentialRampToValueAtTime(0.001, clankT + 0.1);
+    thump.connect(thumpG);
+    thumpG.connect(this.ctx.destination);
+    thump.start(clankT);
+    thump.stop(clankT + 0.11);
 
-    osc.connect(filter);
-    filter.connect(gain);
-    gain.connect(this.ctx.destination);
-    osc.start(t);
-    osc.stop(t + 0.17);
-
-    // Mechanical anchor clank
-    const click = this.ctx.createOscillator();
-    const clickGain = this.ctx.createGain();
-    click.type = 'triangle';
-    click.frequency.setValueAtTime(1600, t + 0.05);
-    click.frequency.exponentialRampToValueAtTime(340, t + 0.11);
-    clickGain.gain.setValueAtTime(0.09, t + 0.05);
-    clickGain.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
-    click.connect(clickGain);
-    clickGain.connect(this.ctx.destination);
-    click.start(t + 0.05);
-    click.stop(t + 0.13);
+    // Short metallic overtones (inharmonic iron clink, no laser sweep)
+    for (const freq of [1380, 2190]) {
+      const m = this.ctx.createOscillator();
+      const mg = this.ctx.createGain();
+      m.type = 'square';
+      m.frequency.setValueAtTime(freq, clankT);
+      mg.gain.setValueAtTime(0.045, clankT);
+      mg.gain.exponentialRampToValueAtTime(0.001, clankT + 0.06);
+      const hp = this.ctx.createBiquadFilter();
+      hp.type = 'highpass';
+      hp.frequency.value = 1200;
+      m.connect(hp);
+      hp.connect(mg);
+      mg.connect(this.ctx.destination);
+      m.start(clankT);
+      m.stop(clankT + 0.065);
+    }
   }
 
-  /** Wire reel-in release click */
+  /** Wire reel-in release mechanical click */
   playWireRelease() {
     if (!this._canPlay()) return;
     const t = this.ctx.currentTime;
-    const osc = this.ctx.createOscillator();
+    const sr = this.ctx.sampleRate;
+    const len = Math.floor(sr * 0.07);
+    const buf = this.ctx.createBuffer(1, len, sr);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) {
+      d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+    }
+    const src = this.ctx.createBufferSource();
+    src.buffer = buf;
+    const bp = this.ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(1900, t);
+    bp.Q.value = 2.0;
     const gain = this.ctx.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(360, t);
-    osc.frequency.exponentialRampToValueAtTime(680, t + 0.07);
-    gain.gain.setValueAtTime(0.06, t);
-    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.08);
-    osc.connect(gain);
+    gain.gain.setValueAtTime(0.11, t);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.07);
+    src.connect(bp);
+    bp.connect(gain);
     gain.connect(this.ctx.destination);
-    osc.start(t);
-    osc.stop(t + 0.09);
+    src.start(t);
   }
 
   /** Pressurized ODM gas burst */
@@ -161,58 +211,113 @@ export class SoundEngine {
     this.gasGain.gain.setTargetAtTime(active ? 0.08 : 0, t, 0.04);
   }
 
-  /** Ultrahard steel twin-blade slash + impact */
-  playBladeSlash(isNapeKill = true) {
+  /** Visceral ultrahard steel twin-blade X-slash + heavy impact boom + Titan steam hiss */
+  playBladeSlash(isKill = true) {
     if (!this._canPlay()) return;
     const t = this.ctx.currentTime;
+    const sr = this.ctx.sampleRate;
 
-    // High metallic ring
-    const ring = this.ctx.createOscillator();
-    const ringGain = this.ctx.createGain();
-    ring.type = 'triangle';
-    ring.frequency.setValueAtTime(isNapeKill ? 2400 : 1900, t);
-    ring.frequency.exponentialRampToValueAtTime(isNapeKill ? 420 : 520, t + 0.32);
-    ringGain.gain.setValueAtTime(0.22, t);
-    ringGain.gain.exponentialRampToValueAtTime(0.001, t + 0.34);
-    ring.connect(ringGain);
-    ringGain.connect(this.ctx.destination);
-    ring.start(t);
-    ring.stop(t + 0.35);
+    // 1. Staggered Twin-Blade Steel X-Slash (two crisp metallic air-rending cuts: 0ms & +55ms)
+    const slashOffsets = isKill ? [0, 0.055] : [0];
+    for (const offset of slashOffsets) {
+      const st = t + offset;
+      const len = Math.floor(sr * 0.16);
+      const buf = this.ctx.createBuffer(1, len, sr);
+      const d = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) {
+        const env = Math.sin((i / len) * Math.PI) * Math.pow(1 - i / len, 0.6);
+        d[i] = (Math.random() * 2 - 1) * env;
+      }
+      const noise = this.ctx.createBufferSource();
+      noise.buffer = buf;
 
-    // Air slice noise
-    const bufLen = Math.floor(this.ctx.sampleRate * 0.22);
-    const buf = this.ctx.createBuffer(1, bufLen, this.ctx.sampleRate);
-    const d = buf.getChannelData(0);
-    for (let i = 0; i < bufLen; i++) {
-      d[i] = (Math.random() * 2 - 1) * Math.sin((i / bufLen) * Math.PI);
+      // Sharp metallic blade edge filter
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.Q.value = 1.4;
+      bp.frequency.setValueAtTime(5200, st);
+      bp.frequency.exponentialRampToValueAtTime(1100, st + 0.15);
+
+      const gain = this.ctx.createGain();
+      gain.gain.setValueAtTime(0.42, st);
+      gain.gain.exponentialRampToValueAtTime(0.001, st + 0.16);
+
+      noise.connect(bp);
+      bp.connect(gain);
+      gain.connect(this.ctx.destination);
+      noise.start(st);
+
+      // Subtle razor-steel metallic sheen (constant high freq, NO laser pitch-drop!)
+      const steel = this.ctx.createOscillator();
+      const steelG = this.ctx.createGain();
+      steel.type = 'sawtooth';
+      steel.frequency.setValueAtTime(offset === 0 ? 4150 : 4680, st);
+      const steelHp = this.ctx.createBiquadFilter();
+      steelHp.type = 'highpass';
+      steelHp.frequency.value = 3600;
+      steelG.gain.setValueAtTime(0.045, st);
+      steelG.gain.exponentialRampToValueAtTime(0.001, st + 0.085);
+      steel.connect(steelHp);
+      steelHp.connect(steelG);
+      steelG.connect(this.ctx.destination);
+      steel.start(st);
+      steel.stop(st + 0.09);
     }
-    const noise = this.ctx.createBufferSource();
-    noise.buffer = buf;
-    const bp = this.ctx.createBiquadFilter();
-    bp.type = 'bandpass';
-    bp.frequency.setValueAtTime(2800, t);
-    bp.frequency.exponentialRampToValueAtTime(700, t + 0.2);
-    const nGain = this.ctx.createGain();
-    nGain.gain.setValueAtTime(0.28, t);
-    nGain.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
-    noise.connect(bp);
-    bp.connect(nGain);
-    nGain.connect(this.ctx.destination);
-    noise.start(t);
 
-    // Deep impact thud for nape kill
-    if (isNapeKill) {
-      const thud = this.ctx.createOscillator();
-      const thudGain = this.ctx.createGain();
-      thud.type = 'sine';
-      thud.frequency.setValueAtTime(135, t + 0.03);
-      thud.frequency.exponentialRampToValueAtTime(38, t + 0.38);
-      thudGain.gain.setValueAtTime(0.32, t + 0.03);
-      thudGain.gain.exponentialRampToValueAtTime(0.001, t + 0.4);
-      thud.connect(thudGain);
-      thudGain.connect(this.ctx.destination);
-      thud.start(t + 0.03);
-      thud.stop(t + 0.42);
+    // 2. Heavy Visceral Flesh/Impact Sub-Bass Boom + Titan Steam Hiss (on Kill)
+    if (isKill) {
+      const boomT = t + 0.04;
+      const boom = this.ctx.createOscillator();
+      const boomG = this.ctx.createGain();
+      boom.type = 'sine';
+      boom.frequency.setValueAtTime(105, boomT);
+      boom.frequency.exponentialRampToValueAtTime(28, boomT + 0.34);
+      boomG.gain.setValueAtTime(0.48, boomT);
+      boomG.gain.exponentialRampToValueAtTime(0.001, boomT + 0.36);
+      boom.connect(boomG);
+      boomG.connect(this.ctx.destination);
+      boom.start(boomT);
+      boom.stop(boomT + 0.38);
+
+      // Crunch impact layer
+      const crunchLen = Math.floor(sr * 0.14);
+      const crunchBuf = this.ctx.createBuffer(1, crunchLen, sr);
+      const cd = crunchBuf.getChannelData(0);
+      for (let i = 0; i < crunchLen; i++) {
+        cd[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / crunchLen, 2.2);
+      }
+      const crunchSrc = this.ctx.createBufferSource();
+      crunchSrc.buffer = crunchBuf;
+      const lp = this.ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(750, boomT);
+      const cg = this.ctx.createGain();
+      cg.gain.setValueAtTime(0.45, boomT);
+      cg.gain.exponentialRampToValueAtTime(0.001, boomT + 0.14);
+      crunchSrc.connect(lp);
+      lp.connect(cg);
+      cg.connect(this.ctx.destination);
+      crunchSrc.start(boomT);
+
+      // Titan evaporating steam hiss (+0.10s..0.60s)
+      const steamLen = Math.floor(sr * 0.5);
+      const steamBuf = this.ctx.createBuffer(1, steamLen, sr);
+      const std = steamBuf.getChannelData(0);
+      for (let i = 0; i < steamLen; i++) {
+        std[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / steamLen, 1.3);
+      }
+      const steamSrc = this.ctx.createBufferSource();
+      steamSrc.buffer = steamBuf;
+      const steamHp = this.ctx.createBiquadFilter();
+      steamHp.type = 'highpass';
+      steamHp.frequency.setValueAtTime(1600, t + 0.1);
+      const sg = this.ctx.createGain();
+      sg.gain.setValueAtTime(0.14, t + 0.1);
+      sg.gain.exponentialRampToValueAtTime(0.001, t + 0.6);
+      steamSrc.connect(steamHp);
+      steamHp.connect(sg);
+      sg.connect(this.ctx.destination);
+      steamSrc.start(t + 0.1);
     }
   }
 

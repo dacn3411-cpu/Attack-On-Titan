@@ -100,6 +100,7 @@ class AOTGameApp {
       tabRight: document.getElementById('tab-btn-right'),
       tabBoost: document.getElementById('tab-btn-boost'),
       // Action buttons
+      menuBgmBtn: document.getElementById('btn-menu-bgm'),
       bgmBtn: document.getElementById('btn-bgm'),
       assistBtn: document.getElementById('btn-assist'),
       muteBtn: document.getElementById('btn-mute'),
@@ -207,9 +208,15 @@ class AOTGameApp {
     this.dom.pauseRecalibrateBtn.addEventListener('click', () => this.handleRecalibrateClicked(true));
     this.dom.calibSkipBtn.addEventListener('click', () => this._finishCalibration());
 
-    this.dom.bgmBtn.addEventListener('click', () => {
-      this.dom.bgmBtn.textContent = this.sound.toggleBGM();
-    });
+    const handleBgmToggle = () => {
+      const label = this.sound.toggleBGM();
+      this.dom.bgmBtn.textContent = label;
+      if (this.dom.menuBgmBtn) this.dom.menuBgmBtn.textContent = label;
+    };
+    this.dom.bgmBtn.addEventListener('click', handleBgmToggle);
+    if (this.dom.menuBgmBtn) {
+      this.dom.menuBgmBtn.addEventListener('click', handleBgmToggle);
+    }
 
     this.dom.assistBtn.addEventListener('click', () => {
       this.physics.assistMode = !this.physics.assistMode;
