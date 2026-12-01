@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { SoundEngine } from './audio.js?v=18';
+import { SoundEngine } from './audio.js?v=20';
 import { WalledCityWorld } from './world.js';
-import { TitanManager } from './titans.js';
-import { ODMPhysics } from './physics.js';
+import { TitanManager } from './titans.js?v=20';
+import { ODMPhysics } from './physics.js?v=20';
 import { VMISystem } from './vmi.js?v=15';
 import { HandTracker } from './handTracker.js';
 import { InputController } from './input.js';
@@ -509,20 +509,28 @@ class AOTGameApp {
     this.vmi.setDifficultyTier(this.difficultyTier);
     this.vmi.resetMetrics();
 
-    // Auto-set flight assist based on difficulty (Easy/Normal ON, Hard OFF by default)
-    this.physics.assistMode = this.difficultyTier !== 'hard';
+    // Auto-set flight assist based on difficulty (Stages 1-3 ON, Stage 4 Master OFF by default)
+    this.physics.assistMode = this.difficultyTier !== 'master';
     this.dom.assistBtn.textContent = this.physics.assistMode ? '🎯 보조 ON' : '🎯 보조 OFF';
+
+    // Apply per-tier atmospheric fog (Stages 3 & 4 add dense fog for figure-ground challenge!)
+    const preset = this.titans.getPreset();
+    if (this.scene.fog) {
+      this.scene.fog.near = preset.fogNear;
+      this.scene.fog.far = preset.fogFar;
+    }
 
     this.physics.resetToWallSpawn();
     this.titans.spawnForDifficulty();
     this.sound.playBattleBGM();
     this.dom.bgmBtn.textContent = this.sound.getBgmLabel();
 
-    const preset = this.titans.getPreset();
-    const intro = this.difficultyTier === 'hard'
-      ? `[${preset.label}] 거인 ${preset.titanCount}마리 출현! 근접 1.2초 내 탈출 실패 시 포식!`
-      : `[${preset.label}] 거인 ${preset.titanCount}마리 토벌 개시! 목덜미와 눈을 공략하라!`;
-    this._showFeedback(intro, this.difficultyTier === 'hard' ? 'danger' : 'info', 3.2);
+    const intro = this.difficultyTier === 'master'
+      ? `[${preset.label}] 25m 보스 거인 출현! 안개 속 1.2초 포식 주의!`
+      : this.difficultyTier === 'hard'
+        ? `[${preset.label}] 짙은 안개 + 고속 기행종 출현! 1.5초 내 탈출!`
+        : `[${preset.label}] 거인 ${preset.titanCount}마리 토벌 개시! 머리·목 약점을 공략하라!`;
+    this._showFeedback(intro, this.difficultyTier === 'master' || this.difficultyTier === 'hard' ? 'danger' : 'info', 3.2);
   }
 
   pauseGame() {
@@ -530,6 +538,7 @@ class AOTGameApp {
     this.state = 'paused';
     this.input.setActive(false);
     this.sound.setGasLoop(false);
+    this.sound.setWireReelLoop(false, 0);
     this.dom.pauseOverlay.classList.remove('hidden');
   }
 
@@ -542,10 +551,16 @@ class AOTGameApp {
   }
 
   returnToMenu() {
+    this._cleanupDevourDummy();
     this.state = 'menu';
     this.input.setActive(false);
     this.sound.setGasLoop(false);
+    this.sound.setWireReelLoop(false, 0);
     this.sound.playMenuBGM();
+    if (this.scene.fog) {
+      this.scene.fog.near = 180;
+      this.scene.fog.far = 680;
+    }
     this.dom.hud.classList.add('hidden');
     this.dom.pauseOverlay.classList.add('hidden');
     this.dom.reportOverlay.classList.add('hidden');
@@ -994,12 +1009,20 @@ class AOTGameApp {
     );
 
     for (const ev of titanEvents) {
-      if (ev.type === 'nape_kill') {
+      if (ev.type === 'boss_armor_break') {
+        this.physics.triggerSlash(0.45);
+        this.physics.launchUpward(34);
+        this.sound.playBladeSlash(false);
+        this._showFeedback('25m 보스 거인 장갑 파괴! 한 번 더 마무리하라!', 'stun', 2.4);
+      } else if (ev.type === 'nape_kill') {
         this.physics.triggerSlash(0.55);
         this.physics.launchUpward(38);
         this.sound.playBladeSlash(true);
         this.vmi.recordTitanHit('nape');
-        this._showFeedback("CRITICAL HIT! TITAN'S NAPE DESTROYED!", 'critical', 2.2);
+        const msg = ev.titan && ev.titan.isBoss
+          ? 'BOSS TITAN DESTROYED! 25m 초대형 보스 토벌!'
+          : "CRITICAL HIT! TITAN'S NAPE DESTROYED!";
+        this._showFeedback(msg, 'critical', 2.4);
         if (this.titans.getAliveCount() === 0) {
           setTimeout(() => {
             if (this.state === 'playing') this.finishSession();

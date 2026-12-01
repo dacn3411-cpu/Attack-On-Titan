@@ -9,7 +9,7 @@ import * as THREE from 'three';
 
 export const DIFFICULTY_PRESETS = {
   easy: {
-    label: '초급 · 훈련병',
+    label: '1단계 · 훈련병',
     titanCount: 5,
     speedMult: 0.55,
     turnRate: 0.35,
@@ -20,32 +20,57 @@ export const DIFFICULTY_PRESETS = {
     grabDuration: 99,
     aimAssistRadius: 0.095,
     abnormalRatio: 0,
+    fogNear: 180,
+    fogFar: 680,
+    hasBoss: false,
   },
   normal: {
-    label: '중급 · 조사병단',
+    label: '2단계 · 조사병단',
     titanCount: 8,
     speedMult: 1.05,
     turnRate: 0.55,
-    napeRadius: 4.8,
-    eyeRadius: 4.2,
-    reqSpeed: 12,
+    napeRadius: 5.0,
+    eyeRadius: 4.4,
+    reqSpeed: 11,
     grabEnabled: true,
     grabDuration: 2.2,
-    aimAssistRadius: 0.068,
+    aimAssistRadius: 0.072,
     abnormalRatio: 0.15,
+    fogNear: 160,
+    fogFar: 620,
+    hasBoss: false,
   },
   hard: {
-    label: '고급 · 리바이반',
+    label: '3단계 · 분대장 (안개)',
+    titanCount: 10,
+    speedMult: 1.4,
+    turnRate: 0.68,
+    napeRadius: 4.3,
+    eyeRadius: 4.0,
+    reqSpeed: 13,
+    grabEnabled: true,
+    grabDuration: 1.5,
+    aimAssistRadius: 0.056,
+    abnormalRatio: 0.35,
+    fogNear: 35,
+    fogFar: 215,
+    hasBoss: false,
+  },
+  master: {
+    label: '4단계 · 리바이반 (보스)',
     titanCount: 12,
-    speedMult: 1.65,
-    turnRate: 0.72,
-    napeRadius: 4.0,
-    eyeRadius: 3.8,
+    speedMult: 1.7,
+    turnRate: 0.78,
+    napeRadius: 3.9,
+    eyeRadius: 3.7,
     reqSpeed: 14,
     grabEnabled: true,
-    grabDuration: 1.35,
-    aimAssistRadius: 0.048,
-    abnormalRatio: 0.45,
+    grabDuration: 1.2,
+    aimAssistRadius: 0.042,
+    abnormalRatio: 0.5,
+    fogNear: 28,
+    fogFar: 185,
+    hasBoss: true,
   },
 };
 
@@ -106,29 +131,31 @@ export class TitanManager {
     const count = this.preset.titanCount;
     for (let i = 0; i < count; i++) {
       const p = allPlacements[i];
-      const isAbnormal = i > 0 && (i / count) < this.preset.abnormalRatio;
-      const titan = this._createTitanMesh(p.scale, i, isAbnormal);
-      titan.root.position.set(p.x, 0, p.z);
+      const isBoss = this.preset.hasBoss && i === count - 1;
+      const isAbnormal = !isBoss && i > 0 && (i / count) < this.preset.abnormalRatio;
+      const titanScale = isBoss ? 1.65 : p.scale;
+      const titan = this._createTitanMesh(titanScale, i, isAbnormal, isBoss);
+      titan.root.position.set(isBoss ? 0 : p.x, 0, isBoss ? -320 : p.z);
       titan.root.rotation.y = p.yaw;
-      titan.homePos = new THREE.Vector3(p.x, 0, p.z);
+      titan.homePos = new THREE.Vector3(isBoss ? 0 : p.x, 0, isBoss ? -320 : p.z);
       this.scene.add(titan.root);
       this.titans.push(titan);
     }
   }
 
-  _createTitanMesh(scale, index, isAbnormal = false) {
+  _createTitanMesh(scale, index, isAbnormal = false, isBoss = false) {
     const root = new THREE.Group();
     const skinMat = new THREE.MeshLambertMaterial({
       map: this.world.textures.titanSkin,
-      color: isAbnormal ? 0xf2b8a2 : (index % 2 === 0 ? 0xffffff : 0xf0d6c8),
+      color: isBoss ? 0xd97706 : isAbnormal ? 0xf2b8a2 : (index % 2 === 0 ? 0xffffff : 0xf0d6c8),
     });
     const faceMat = new THREE.MeshLambertMaterial({
       map: this.world.textures.titanFace,
     });
     const hairMat = new THREE.MeshLambertMaterial({
-      color: isAbnormal ? 0x7c2d12 : (index % 3 === 0 ? 0x3b2c23 : 0x5c4632),
+      color: isBoss ? 0x1c1917 : isAbnormal ? 0x7c2d12 : (index % 3 === 0 ? 0x3b2c23 : 0x5c4632),
     });
-    const muscleMat = new THREE.MeshLambertMaterial({ color: isAbnormal ? 0xc2410c : 0xb87e68 });
+    const muscleMat = new THREE.MeshLambertMaterial({ color: isBoss ? 0x991b1b : isAbnormal ? 0xc2410c : 0xb87e68 });
 
     const legGeo = new THREE.BoxGeometry(1.75, 7.2, 1.75);
     const leftLeg = new THREE.Mesh(legGeo, skinMat);
@@ -202,6 +229,9 @@ export class TitanManager {
     return {
       index,
       isAbnormal,
+      isBoss,
+      hp: isBoss ? 2 : 1,
+      hitCooldown: 0,
       root,
       leftLeg,
       rightLeg,
@@ -353,11 +383,23 @@ export class TitanManager {
       t.napeMesh.getWorldPosition(napeWorld);
       t.eyeMesh.getWorldPosition(eyeWorld);
 
+      if (t.hitCooldown > 0) t.hitCooldown -= dt;
+
       const isNotStomp = playerPos.y <= 15.8 * t.scale && playerPos.y >= 9.0 * t.scale;
       const requiredSpeed = t.state === 'stunned' ? Math.max(6, p.reqSpeed - 4) : p.reqSpeed;
       const headDist = this._pointToSegmentDist(napeWorld, prevPlayerPos, playerPos, segDir);
 
-      if (isNotStomp && headDist <= p.napeRadius * t.scale && playerSpeed >= requiredSpeed) {
+      if (t.hitCooldown <= 0 && isNotStomp && headDist <= p.napeRadius * t.scale && playerSpeed >= requiredSpeed) {
+        t.hp -= 1;
+        if (t.hp > 0) {
+          // Boss Titan 1st Hit -> Armor Shattered + brief stun!
+          t.hitCooldown = 1.2;
+          t.state = 'stunned';
+          t.stunTimer = 3.5;
+          this.world.emitParticles(napeWorld, 24, 0xfacc15, 16, 0.75, 1.4);
+          events.push({ type: 'boss_armor_break', position: napeWorld.clone(), titan: t });
+          continue;
+        }
         t.alive = false;
         t.state = 'defeated';
         t.napeMesh.visible = false;
@@ -367,8 +409,8 @@ export class TitanManager {
           this.grabDanger = 0;
           this.grabbingTitan = null;
         }
-        this.world.emitParticles(napeWorld, 20, 0xdc2626, 16, 0.75, 1.3);
-        this.world.emitParticles(napeWorld, 12, 0xf8fafc, 10, 0.9, 1.4);
+        this.world.emitParticles(napeWorld, 22, 0xdc2626, 16, 0.75, 1.3);
+        this.world.emitParticles(napeWorld, 14, 0xf8fafc, 10, 0.9, 1.4);
         events.push({ type: 'nape_kill', position: napeWorld.clone(), titan: t });
         continue;
       }

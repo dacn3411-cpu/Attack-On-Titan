@@ -248,6 +248,50 @@ export class SoundEngine {
     this.gasGain.gain.setTargetAtTime(active ? 0.08 : 0, t, 0.04);
   }
 
+  /** Dynamic high-speed wire-reeling & wind-rush loop while swinging on ODM cables */
+  setWireReelLoop(active, speed = 25) {
+    if (!this._canPlay()) {
+      if (this.wireLoopGain && this.ctx) {
+        this.wireLoopGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.04);
+      }
+      return;
+    }
+
+    if (!this.wireLoopGain) {
+      const sr = this.ctx.sampleRate;
+      const buf = this.ctx.createBuffer(1, sr * 1, sr);
+      const d = buf.getChannelData(0);
+      for (let i = 0; i < d.length; i++) {
+        d[i] = Math.random() * 2 - 1;
+      }
+      const src = this.ctx.createBufferSource();
+      src.buffer = buf;
+      src.loop = true;
+
+      this.wireLoopFilter = this.ctx.createBiquadFilter();
+      this.wireLoopFilter.type = 'bandpass';
+      this.wireLoopFilter.frequency.value = 1100;
+      this.wireLoopFilter.Q.value = 1.8;
+
+      this.wireLoopGain = this.ctx.createGain();
+      this.wireLoopGain.gain.value = 0;
+
+      src.connect(this.wireLoopFilter);
+      this.wireLoopFilter.connect(this.wireLoopGain);
+      this.wireLoopGain.connect(this.ctx.destination);
+      src.start();
+    }
+
+    const t = this.ctx.currentTime;
+    if (active) {
+      const norm = Math.max(0, Math.min(1, (speed - 8) / 45));
+      this.wireLoopFilter.frequency.setTargetAtTime(750 + norm * 1750, t, 0.06);
+      this.wireLoopGain.gain.setTargetAtTime(0.05 + norm * 0.11, t, 0.05);
+    } else {
+      this.wireLoopGain.gain.setTargetAtTime(0, t, 0.05);
+    }
+  }
+
   /** Visceral ultrahard steel twin-blade X-slash + heavy impact boom + Titan steam hiss */
   playBladeSlash(isKill = true) {
     if (this._playCustomSfx('slash', isKill ? 0.8 : 0.55)) return;

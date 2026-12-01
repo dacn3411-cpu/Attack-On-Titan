@@ -1761,3 +1761,22 @@ html, body {
     max-height: 150px;
   }
 }
+
+/* 4-Tier Difficulty Grid (2x2) + Master Boss Card */
+.btn-group.difficulty-grid {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+.diff-master {
+  border-color: rgba(220, 38, 38, 0.45);
+}
+
+.diff-master.active {
+  background: linear-gradient(135deg, rgba(127, 29, 29, 0.48), rgba(24, 18, 18, 0.94));
+  border-color: #ef4444;
+  box-shadow: inset 0 0 0 1px rgba(239, 68, 68, 0.65), 0 0 16px rgba(220, 38, 38, 0.3);
+}
+
+.diff-master .rank-pill {
+  color: #fca5a5;
+}

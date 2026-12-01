@@ -94,36 +94,70 @@ export class ODMPhysics {
   }
 
   _buildWireVisuals() {
-    const makeLine = (color) => {
-      const geo = new THREE.BufferGeometry().setFromPoints([
+    const makeVisual = (accentHex) => {
+      // High-visibility 3D metallic steel cable (Cylinder stretched between hip and anchor)
+      const cableGeo = new THREE.CylinderGeometry(0.065, 0.065, 1, 6, 1, true);
+      const cableMat = new THREE.MeshBasicMaterial({
+        color: 0xdbeafe,
+      });
+      const cable = new THREE.Mesh(cableGeo, cableMat);
+      cable.visible = false;
+      cable.frustumCulled = false;
+      this.scene.add(cable);
+
+      // Colored core tracer line so left (blue) / right (orange) wire is unmistakable
+      const lineGeo = new THREE.BufferGeometry().setFromPoints([
         new THREE.Vector3(),
         new THREE.Vector3(),
       ]);
-      const mat = new THREE.LineBasicMaterial({ color, linewidth: 2 });
-      const line = new THREE.Line(geo, mat);
+      const lineMat = new THREE.LineBasicMaterial({ color: accentHex });
+      const line = new THREE.Line(lineGeo, lineMat);
       line.visible = false;
       line.frustumCulled = false;
       this.scene.add(line);
 
-      const hookGeo = new THREE.ConeGeometry(0.32, 1.1, 6);
-      const hookMat = new THREE.MeshBasicMaterial({ color: 0x181c20 });
-      const hook = new THREE.Mesh(hookGeo, hookMat);
+      // High-visibility glowing metallic Grapple Anchor Hook (3x larger + glowing collar)
+      const hook = new THREE.Group();
+      const tip = new THREE.Mesh(
+        new THREE.ConeGeometry(0.45, 1.5, 4),
+        new THREE.MeshBasicMaterial({ color: 0xf8fafc })
+      );
+      tip.rotation.x = Math.PI / 2;
+      const collar = new THREE.Mesh(
+        new THREE.BoxGeometry(0.95, 0.95, 0.4),
+        new THREE.MeshBasicMaterial({ color: accentHex })
+      );
+      collar.position.z = -0.35;
+      hook.add(tip, collar);
       hook.visible = false;
       this.scene.add(hook);
 
-      return { line, hook };
+      // Expanding Anchor Impact Shockwave Ring (flashes when hook embeds!)
+      const ring = new THREE.Mesh(
+        new THREE.RingGeometry(0.65, 1.15, 8),
+        new THREE.MeshBasicMaterial({
+          color: accentHex,
+          side: THREE.DoubleSide,
+          transparent: true,
+          opacity: 0.95,
+        })
+      );
+      ring.visible = false;
+      this.scene.add(ring);
+
+      return { cable, line, hook, ring, impactTimer: 0 };
     };
 
     this.wireVisuals = {
-      left: makeLine(0x161b22),
-      right: makeLine(0x161b22),
+      left: makeVisual(0x38bdf8),
+      right: makeVisual(0xf97316),
     };
+    this._upAxis = new THREE.Vector3(0, 1, 0);
   }
 
   resetToWallSpawn() {
     this.position.set(0, 152, 52);
     this.prevPosition.copy(this.position);
-    // Gentle forward dive impulse off the 150m wall
     this.velocity.set(0, 2, -16);
     this.yaw = 0;
     this.pitch = -0.38;
@@ -132,6 +166,7 @@ export class ODMPhysics {
     this.isBoosting = false;
     this.releaseWire('left', true);
     this.releaseWire('right', true);
+    this.sound.setWireReelLoop(false, 0);
     this.slashTimer = 0;
     this.screenShake = 0;
     this.syncCamera(0.016);
@@ -143,7 +178,7 @@ export class ODMPhysics {
   }
 
   /**
-   * Attach wire to a validated Raycast world point
+   * Attach wire to a validated Raycast world point with high-impact spark & shockwave ring
    */
   attachWire(side, worldPoint, attachedTitan = null) {
     const w = this.wires[side];
@@ -157,9 +192,17 @@ export class ODMPhysics {
     w.retractProgress = 0;
     w.attachedTitan = attachedTitan;
 
-    // Flash sparks at anchor point
-    const flashColor = side === 'left' ? 0x38bdf8 : 0xf97316;
-    this.world.emitParticles(worldPoint, 7, flashColor, 9, 0.28, 0.7);
+    // Trigger anchor impact shockwave ring + bright metallic sparks
+    const vis = this.wireVisuals[side];
+    vis.impactTimer = 0.36;
+    vis.ring.position.copy(worldPoint);
+    vis.ring.lookAt(this.position);
+    vis.ring.scale.setScalar(0.6);
+    vis.ring.visible = true;
+
+    const accentColor = side === 'left' ? 0x38bdf8 : 0xf97316;
+    this.world.emitParticles(worldPoint, 10, 0xfef08a, 14, 0.34, 0.85);
+    this.world.emitParticles(worldPoint, 8, accentColor, 11, 0.38, 0.9);
     this.sound.playWireShoot(side);
     return true;
   }
@@ -366,6 +409,7 @@ export class ODMPhysics {
     }
 
     this.syncCamera(dt);
+    this.sound.setWireReelLoop(activeWires.length > 0, speed);
     this._updateWireVisuals(dt);
     this._updateSwords(dt, speed);
   }
@@ -391,15 +435,37 @@ export class ODMPhysics {
       left: new THREE.Vector3(-0.65, -0.55, -0.35),
       right: new THREE.Vector3(0.65, -0.55, -0.35),
     };
+    const mid = new THREE.Vector3();
+    const diff = new THREE.Vector3();
 
     for (const side of ['left', 'right']) {
       const w = this.wires[side];
       const vis = this.wireVisuals[side];
       const hipWorld = hipOffsets[side].clone().applyMatrix4(this.camera.matrixWorld);
 
+      // Animate expanding anchor impact shockwave ring
+      if (vis.impactTimer > 0) {
+        vis.impactTimer = Math.max(0, vis.impactTimer - dt);
+        const p = 1 - vis.impactTimer / 0.36;
+        vis.ring.scale.setScalar(0.6 + p * 3.8);
+        vis.ring.material.opacity = (1 - p) * 0.95;
+        vis.ring.lookAt(this.camera.position);
+        if (vis.impactTimer <= 0) vis.ring.visible = false;
+      }
+
       if (w.active) {
+        vis.cable.visible = true;
         vis.line.visible = true;
         vis.hook.visible = true;
+
+        // Position & orient thick 3D metallic steel cable
+        diff.subVectors(w.anchor, hipWorld);
+        const len = Math.max(0.1, diff.length());
+        mid.addVectors(hipWorld, w.anchor).multiplyScalar(0.5);
+        vis.cable.position.copy(mid);
+        vis.cable.scale.set(1, len, 1);
+        vis.cable.quaternion.setFromUnitVectors(this._upAxis, diff.divideScalar(len));
+
         const posAttr = vis.line.geometry.attributes.position;
         posAttr.setXYZ(0, hipWorld.x, hipWorld.y, hipWorld.z);
         posAttr.setXYZ(1, w.anchor.x, w.anchor.y, w.anchor.z);
@@ -409,14 +475,25 @@ export class ODMPhysics {
         vis.hook.lookAt(hipWorld);
       } else if (w.retractProgress > 0) {
         w.retractProgress = Math.max(0, w.retractProgress - dt * 6.5);
-        vis.line.visible = w.retractProgress > 0.02;
+        const show = w.retractProgress > 0.02;
+        vis.cable.visible = show;
+        vis.line.visible = show;
         vis.hook.visible = false;
         const curEnd = new THREE.Vector3().lerpVectors(hipWorld, w.retractEnd, w.retractProgress);
+
+        diff.subVectors(curEnd, hipWorld);
+        const len = Math.max(0.1, diff.length());
+        mid.addVectors(hipWorld, curEnd).multiplyScalar(0.5);
+        vis.cable.position.copy(mid);
+        vis.cable.scale.set(1, len, 1);
+        vis.cable.quaternion.setFromUnitVectors(this._upAxis, diff.divideScalar(len));
+
         const posAttr = vis.line.geometry.attributes.position;
         posAttr.setXYZ(0, hipWorld.x, hipWorld.y, hipWorld.z);
         posAttr.setXYZ(1, curEnd.x, curEnd.y, curEnd.z);
         posAttr.needsUpdate = true;
       } else {
+        vis.cable.visible = false;
         vis.line.visible = false;
         vis.hook.visible = false;
       }
