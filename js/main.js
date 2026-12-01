@@ -111,6 +111,14 @@ class AOTGameApp {
       toMenuBtn: document.getElementById('btn-to-menu'),
       reportRestartBtn: document.getElementById('btn-report-restart'),
       reportMenuBtn: document.getElementById('btn-report-menu'),
+      // History
+      historyBtn: document.getElementById('btn-history'),
+      historyOverlay: document.getElementById('history-overlay'),
+      historySummary: document.getElementById('history-summary'),
+      historyList: document.getElementById('history-list'),
+      historyCsvBtn: document.getElementById('btn-history-csv'),
+      historyClearBtn: document.getElementById('btn-history-clear'),
+      historyCloseBtn: document.getElementById('btn-history-close'),
       // Report fields
       reportTitle: document.getElementById('report-title'),
       reportTotal: document.getElementById('report-total-score'),
@@ -242,6 +250,18 @@ class AOTGameApp {
     this.dom.toMenuBtn.addEventListener('click', () => this.returnToMenu());
     this.dom.reportRestartBtn.addEventListener('click', () => this._beginGameplay());
     this.dom.reportMenuBtn.addEventListener('click', () => this.returnToMenu());
+
+    this.dom.historyBtn.addEventListener('click', () => this.openHistoryModal());
+    this.dom.historyCloseBtn.addEventListener('click', () => {
+      this.dom.historyOverlay.classList.add('hidden');
+    });
+    this.dom.historyCsvBtn.addEventListener('click', () => this._exportHistoryCSV());
+    this.dom.historyClearBtn.addEventListener('click', () => {
+      if (confirm('저장된 역대 훈련 기록을 모두 삭제할까요?')) {
+        localStorage.removeItem('aot_vmi_history_v1');
+        this.openHistoryModal();
+      }
+    });
   }
 
   _selectInputMode(mode) {
@@ -564,6 +584,7 @@ class AOTGameApp {
     this.dom.reportOverlay.classList.remove('hidden');
 
     const report = this.vmi.computeReport(this.titans.getTotalCount());
+    this._saveSessionHistory(report);
     this.dom.reportTitle.textContent = report.devoured
       ? '임무 실패 — 거인에게 포식당했습니다'
       : '조사병단 거인 토벌 · VMI 평가 리포트';
@@ -594,6 +615,107 @@ class AOTGameApp {
       <div><span>눈 기절 타격</span><strong>${d.eyeStuns}회</strong></div>
       <div><span>위기 탈출 / 최대 콤보</span><strong>${d.escapes}회 / ${d.maxCombo}x</strong></div>
     `;
+  }
+
+  _loadHistory() {
+    try {
+      return JSON.parse(localStorage.getItem('aot_vmi_history_v1') || '[]');
+    } catch (e) {
+      return [];
+    }
+  }
+
+  _saveSessionHistory(report) {
+    const list = this._loadHistory();
+    const now = new Date();
+    const pad = (n) => String(n).padStart(2, '0');
+    const dateStr = `${pad(now.getMonth() + 1)}/${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+
+    list.unshift({
+      date: dateStr,
+      tier: this.titans.getPreset().label,
+      score: report.totalScore,
+      grade: report.grade.split(' ')[0],
+      kills: report.details.napeKills,
+      wireRate: `${report.details.wireRate}%`,
+      aimRT: report.details.avgAimRT || 0,
+      motorRT: report.details.avgMotorRT || 0,
+    });
+
+    try {
+      localStorage.setItem('aot_vmi_history_v1', JSON.stringify(list.slice(0, 30)));
+    } catch (e) {}
+  }
+
+  openHistoryModal() {
+    const list = this._loadHistory();
+    this.dom.historyOverlay.classList.remove('hidden');
+
+    if (list.length === 0) {
+      this.dom.historySummary.innerHTML = `
+        <div class="hist-stat"><span>총 회기</span><strong>0회</strong></div>
+        <div class="hist-stat"><span>최고 점수</span><strong>-</strong></div>
+        <div class="hist-stat"><span>평균 점수</span><strong>-</strong></div>
+        <div class="hist-stat"><span>직전 대비</span><strong>-</strong></div>
+      `;
+      this.dom.historyList.innerHTML = `<div class="history-empty">아직 저장된 훈련 기록이 없습니다. 한 판을 완료하면 자동으로 회기별 기록이 쌓입니다!</div>`;
+      return;
+    }
+
+    const scores = list.map((r) => r.score);
+    const best = Math.max(...scores);
+    const avg = Math.round(scores.reduce((a, b) => a + b, 0) / scores.length);
+    const delta = list.length >= 2 ? list[0].score - list[1].score : 0;
+    const deltaStr = list.length >= 2 ? `${delta >= 0 ? '+' : ''}${delta}점` : '-';
+
+    this.dom.historySummary.innerHTML = `
+      <div class="hist-stat"><span>총 훈련 회기</span><strong>${list.length}회</strong></div>
+      <div class="hist-stat"><span>최고 점수</span><strong>${best}점</strong></div>
+      <div class="hist-stat"><span>평균 점수</span><strong>${avg}점</strong></div>
+      <div class="hist-stat"><span>직전 회기 대비</span><strong>${deltaStr}</strong></div>
+    `;
+
+    const rows = list.map((r, i) => `
+      <tr>
+        <td>#${list.length - i}</td>
+        <td>${r.date}</td>
+        <td>${r.tier}</td>
+        <td><strong>${r.score}점 (${r.grade})</strong></td>
+        <td>${r.kills}</td>
+        <td>${r.wireRate}</td>
+        <td>${r.aimRT || '-'} / ${r.motorRT || '-'} ms</td>
+      </tr>
+    `).join('');
+
+    this.dom.historyList.innerHTML = `
+      <table class="history-table">
+        <thead>
+          <tr>
+            <th>회기</th><th>일시</th><th>난이도</th><th>점수/등급</th><th>토벌</th><th>명중률</th><th>조준/실행 RT</th>
+          </tr>
+        </thead>
+        <tbody>${rows}</tbody>
+      </table>
+    `;
+  }
+
+  _exportHistoryCSV() {
+    const list = this._loadHistory();
+    if (!list.length) {
+      alert('내보낼 기록이 아직 없습니다.');
+      return;
+    }
+    const header = '회기,일시,난이도,총점,등급,거인처치,와이어명중률,조준RT(ms),실행RT(ms)\n';
+    const body = list.map((r, i) =>
+      `${list.length - i},"${r.date}","${r.tier}",${r.score},"${r.grade}","${r.kills}","${r.wireRate}",${r.aimRT},${r.motorRT}`
+    ).join('\n');
+    const blob = new Blob(['\uFEFF' + header + body], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'aot_vmi_training_history.csv';
+    a.click();
+    URL.revokeObjectURL(url);
   }
 
   _showFeedback(text, kind = 'info', duration = 1.7) {

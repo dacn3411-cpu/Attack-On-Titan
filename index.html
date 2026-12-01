@@ -149,6 +149,7 @@
           <small>DEPLOY TO SECTOR</small>
         </button>
         <button id="btn-recalibrate" class="secondary-btn">🖐 웹캠 재보정</button>
+        <button id="btn-history" class="secondary-btn">📊 역대 기록</button>
       </div>
     </div>
   </div>
@@ -316,6 +317,30 @@
     </div>
   </div>
 
-  <script type="module" src="./js/main.js?v=15"></script>
+  <!-- SESSION HISTORY OVERLAY (역대 훈련 기록) -->
+  <div id="history-overlay" class="overlay hidden">
+    <div class="tactical-card history-card">
+      <div class="card-corner tl"></div>
+      <div class="card-corner tr"></div>
+      <div class="card-corner bl"></div>
+      <div class="card-corner br"></div>
+      <div class="badge-row">
+        <span class="badge-corp">SURVEY CORPS // LONGITUDINAL VMI LOG</span>
+        <span class="badge-live">SESSION HISTORY</span>
+      </div>
+      <h2 class="card-title">역대 훈련 기록 · 회기별 추이</h2>
+
+      <div id="history-summary" class="history-summary"></div>
+      <div id="history-list" class="history-list"></div>
+
+      <div class="action-row">
+        <button id="btn-history-csv" class="secondary-btn">📥 CSV 내보내기</button>
+        <button id="btn-history-clear" class="secondary-btn">🗑 기록 초기화</button>
+        <button id="btn-history-close" class="primary-btn">닫기</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./js/main.js?v=16"></script>
 </body>
 </html>

@@ -1544,3 +1544,86 @@ html, body {
   border-color: #f3d68b;
   background: rgba(41, 74, 55, 0.85);
 }
+
+/* ==========================================================================
+   Session History Modal (역대 훈련 기록 · 회기별 추이)
+   ========================================================================== */
+.history-card {
+  max-width: 740px;
+}
+
+.history-summary {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin: 14px 0;
+}
+
+.hist-stat {
+  background: rgba(20, 28, 24, 0.9);
+  border: 1px solid rgba(201, 162, 84, 0.32);
+  border-radius: 4px;
+  padding: 10px 8px;
+  text-align: center;
+}
+
+.hist-stat span {
+  display: block;
+  font-size: 11px;
+  color: #a89f8d;
+  margin-bottom: 4px;
+}
+
+.hist-stat strong {
+  font-size: 17px;
+  color: #f6ebd4;
+}
+
+.history-list {
+  max-height: 290px;
+  overflow-y: auto;
+  border: 1px solid rgba(201, 162, 84, 0.25);
+  border-radius: 4px;
+  background: rgba(10, 14, 15, 0.85);
+}
+
+.history-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.history-table th {
+  position: sticky;
+  top: 0;
+  background: rgba(26, 48, 36, 0.96);
+  color: #e6d5ad;
+  padding: 8px 6px;
+  text-align: center;
+  border-bottom: 1px solid rgba(201, 162, 84, 0.4);
+  font-weight: 700;
+}
+
+.history-table td {
+  padding: 8px 6px;
+  text-align: center;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+  color: #e2e8f0;
+}
+
+.history-table tr:hover td {
+  background: rgba(201, 162, 84, 0.08);
+}
+
+.history-empty {
+  padding: 36px 16px;
+  text-align: center;
+  color: #94a3b8;
+  font-size: 13px;
+}
+
+@media (max-width: 640px) {
+  .history-summary {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
