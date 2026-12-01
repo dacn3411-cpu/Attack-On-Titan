@@ -310,6 +310,7 @@ class AOTGameApp {
 
   _finishCalibration() {
     this.dom.calibOverlay.classList.add('hidden');
+    this.dom.webcamBox.classList.remove('calibrating');
     if (this.calibReturnToPause) {
       this.calibReturnToPause = false;
       this.input.setMode(this.inputMode);
@@ -328,6 +329,7 @@ class AOTGameApp {
     this.calibTimer = 0;
     this.dom.startOverlay.classList.add('hidden');
     this.dom.calibOverlay.classList.remove('hidden');
+    this.dom.webcamBox.classList.add('calibrating');
     this._updateCalibUI();
   }
 
@@ -464,6 +466,7 @@ class AOTGameApp {
     this.dom.pauseOverlay.classList.add('hidden');
     this.dom.reportOverlay.classList.add('hidden');
     this.dom.calibOverlay.classList.add('hidden');
+    this.dom.webcamBox.classList.remove('calibrating');
     this.dom.startOverlay.classList.remove('hidden');
   }
 

@@ -507,17 +507,39 @@ html, body {
   background: rgba(220, 38, 38, 0.3);
 }
 
-/* Mini Webcam Feed (Bottom Right) */
+/* Mini Webcam Feed (Bottom Right during play, Top Center during calibration) */
 #webcam-box {
   position: fixed;
   right: 14px;
   bottom: 14px;
   width: 224px;
-  background: rgba(14, 18, 22, 0.9);
+  background: rgba(14, 18, 22, 0.96);
   border: 1px solid var(--panel-border);
   border-radius: 5px;
   overflow: hidden;
   z-index: 25;
+  transition: width 0.15s ease;
+}
+
+#webcam-box.calibrating {
+  z-index: 45;
+  top: 20px;
+  left: 50%;
+  right: auto;
+  bottom: auto;
+  transform: translateX(-50%);
+  width: 320px;
+  border: 2px solid var(--olive-bright);
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.75);
+}
+
+#webcam-box.calibrating #webcam-canvas {
+  height: 210px;
+}
+
+#calibration-overlay {
+  align-items: flex-start;
+  padding-top: 265px;
 }
 
 #webcam-video {
