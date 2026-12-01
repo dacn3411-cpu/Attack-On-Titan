@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { SoundEngine } from './audio.js?v=20';
 import { WalledCityWorld } from './world.js';
 import { TitanManager } from './titans.js?v=20';
-import { ODMPhysics } from './physics.js?v=20';
+import { ODMPhysics } from './physics.js?v=21';
 import { VMISystem } from './vmi.js?v=15';
 import { HandTracker } from './handTracker.js';
 import { InputController } from './input.js';

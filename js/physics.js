@@ -428,6 +428,7 @@ export class ODMPhysics {
     this.camera.rotation.y = this.yaw;
     this.camera.rotation.x = this.pitch;
     this.camera.rotation.z = this.roll;
+    this.camera.updateMatrixWorld();
   }
 
   _updateWireVisuals(dt) {
