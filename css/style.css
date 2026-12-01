@@ -135,6 +135,10 @@ html, body {
   gap: 8px;
 }
 
+.btn-group.input-grid {
+  grid-template-columns: repeat(2, 1fr);
+}
+
 .choice-btn {
   background: rgba(30, 36, 42, 0.9);
   border: 1px solid rgba(148, 163, 184, 0.25);

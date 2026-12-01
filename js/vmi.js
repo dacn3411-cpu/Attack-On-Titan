@@ -254,6 +254,7 @@ export class VMISystem {
     else this.metrics.bothAttempts++;
 
     const isCorrectHand =
+      usedHand === 'any' ||
       target.handType === usedHand ||
       (target.handType === 'both' && usedHand === 'both');
 

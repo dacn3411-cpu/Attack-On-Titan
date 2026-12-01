@@ -15,7 +15,7 @@ class AOTGameApp {
   constructor() {
     this.state = 'menu'; // 'menu' | 'calibrating' | 'playing' | 'paused' | 'report'
     this.gameMode = 'combined'; // 'hunt' | 'vmi' | 'combined'
-    this.inputMode = 'pc';      // 'webcam' | 'pc' | 'tablet'
+    this.inputMode = 'webcam1'; // 'webcam1' | 'webcam' | 'pc' | 'tablet'
     this.difficulty = 1;
     this.sessionDuration = 90;  // seconds
     this.timeRemaining = 90;
@@ -249,14 +249,19 @@ class AOTGameApp {
     this.dom.errorBanner.classList.add('hidden');
   }
 
+  _isWebcamMode() {
+    return this.inputMode === 'webcam' || this.inputMode === 'webcam1';
+  }
+
   async handleStartClicked() {
     this._hideError();
     this.sound.init();
 
-    if (this.inputMode === 'webcam') {
+    if (this._isWebcamMode()) {
       this.dom.startBtn.disabled = true;
       this.dom.startBtn.textContent = '웹캠 및 MediaPipe 로딩 중...';
       try {
+        this.handTracker.singleHandMode = this.inputMode === 'webcam1';
         await this.handTracker.init();
         this.handTracker.start();
         this.dom.webcamBox.classList.remove('hidden');
@@ -277,7 +282,9 @@ class AOTGameApp {
   async handleRecalibrateClicked(fromPause = false) {
     this._hideError();
     this.sound.init();
-    this._selectInputMode('webcam');
+    if (!this._isWebcamMode()) {
+      this._selectInputMode('webcam1');
+    }
     this.calibReturnToPause = fromPause;
 
     const btn = fromPause ? this.dom.pauseRecalibrateBtn : this.dom.recalibrateBtn;
@@ -285,6 +292,7 @@ class AOTGameApp {
     btn.disabled = true;
     btn.textContent = '웹캠 준비 중...';
     try {
+      this.handTracker.singleHandMode = this.inputMode === 'webcam1';
       await this.handTracker.init();
       this.handTracker.resetCalibration();
       this.handTracker.start();
@@ -304,8 +312,8 @@ class AOTGameApp {
     this.dom.calibOverlay.classList.add('hidden');
     if (this.calibReturnToPause) {
       this.calibReturnToPause = false;
-      this.input.setMode('webcam');
-      this.dom.reticleRight.classList.remove('hidden');
+      this.input.setMode(this.inputMode);
+      this.dom.reticleRight.classList.toggle('hidden', this.inputMode !== 'webcam');
       this.dom.tabletControls.classList.add('hidden');
       this.resumeGame();
       this._showFeedback('웹캠 손 재보정 완료!', 'success', 1.8);
@@ -324,7 +332,13 @@ class AOTGameApp {
   }
 
   _updateCalibUI() {
-    const steps = {
+    const isOne = this.inputMode === 'webcam1';
+    const steps = isOne ? {
+      1: ['1/4 한손 인식 확인', '편한 손 하나를 카메라 화면 안에 보여주세요.'],
+      2: ['2/4 손바닥 펼치기 측정', '손가락을 편 상태를 1.5초간 유지하세요.'],
+      3: ['3/4 주먹 쥐기 측정', '주먹을 쥔 상태를 1.5초간 유지하세요.'],
+      4: ['4/4 이동 범위 보정', '손을 좌우·상하로 편안하게 움직여 감도를 자동 보정합니다.'],
+    } : {
       1: ['1/4 양손 인식 확인', '카메라 화면 안에 왼손(파랑)과 오른손(주황)을 모두 보여주세요.'],
       2: ['2/4 손바닥 펼치기 측정', '양손 손가락을 활짝 편 상태를 1.5초간 유지하세요.'],
       3: ['3/4 주먹 쥐기 측정', '양손 주먹을 꽉 쥔 상태를 1.5초간 유지하세요.'],
@@ -336,12 +350,13 @@ class AOTGameApp {
   }
 
   _tickCalibration(dt) {
+    const isOne = this.inputMode === 'webcam1';
     const lh = this.handTracker.hands.left;
     const rh = this.handTracker.hands.right;
-    const bothDetected = lh.detected && rh.detected;
+    const readyDetected = isOne ? (lh.detected || rh.detected) : (lh.detected && rh.detected);
 
     if (this.calibStep === 1) {
-      if (bothDetected) this.calibTimer += dt;
+      if (readyDetected) this.calibTimer += dt;
       else this.calibTimer = Math.max(0, this.calibTimer - dt);
       this.dom.calibBar.style.width = `${Math.min(100, (this.calibTimer / 1.2) * 100)}%`;
       if (this.calibTimer >= 1.2) {
@@ -350,7 +365,7 @@ class AOTGameApp {
         this._updateCalibUI();
       }
     } else if (this.calibStep === 2) {
-      if (bothDetected) {
+      if (readyDetected) {
         this.calibTimer += dt;
         this.handTracker.sampleOpenPalm();
       }
@@ -361,7 +376,7 @@ class AOTGameApp {
         this._updateCalibUI();
       }
     } else if (this.calibStep === 3) {
-      if (bothDetected) {
+      if (readyDetected) {
         this.calibTimer += dt;
         this.handTracker.sampleClosedFist();
       }
@@ -600,7 +615,7 @@ class AOTGameApp {
 
     // Check VMI Target evaluation
     if (rayHit.vmiTarget) {
-      const handArg = isBothBoost ? 'both' : side;
+      const handArg = this.inputMode === 'webcam1' ? 'any' : (isBothBoost ? 'both' : side);
       const res = this.vmi.evaluateHit(handArg, rayHit.vmiTarget);
       if (res.misinput) {
         this.sound.playMisinput();
@@ -764,7 +779,12 @@ class AOTGameApp {
     this.dom.wireStatusR.classList.toggle('active', this.physics.wires.right.active);
     this.dom.boostStatus.classList.toggle('active', this.physics.isBoosting);
 
-    if (this.inputMode === 'webcam') {
+    if (this.inputMode === 'webcam1') {
+      const h = this.handTracker.getPrimaryHand();
+      this.dom.webcamStatus.textContent = h.detected
+        ? `한손: ${h.isFist ? '주먹 (발사)' : '펼침 (조준)'}`
+        : '한손: 대기 중';
+    } else if (this.inputMode === 'webcam') {
       const lOk = this.handTracker.hands.left.detected ? 'L:인식' : 'L:대기';
       const rOk = this.handTracker.hands.right.detected ? 'R:인식' : 'R:대기';
       this.dom.webcamStatus.textContent = `${lOk} | ${rOk}`;

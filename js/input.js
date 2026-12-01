@@ -189,14 +189,39 @@ export class InputController {
     let edgePanY = 0;
     let railAssist = false;
 
-    if (this.mode === 'webcam' && this.handTracker && this.handTracker.ready) {
+    if (this.mode === 'webcam1' && this.handTracker && this.handTracker.ready) {
+      const h = this.handTracker.getPrimaryHand();
+      leftPos = { x: h.screenX, y: h.screenY };
+      rightPos = { x: h.screenX, y: h.screenY };
+      leftDown = h.detected && h.isFist;
+      rightDown = false;
+      boostDown = this.keys.has('Space');
+      railAssist = true;
+
+      // Smooth Edge-Panning with single hand (outer 22% L/R, outer 18% T/B)
+      if (h.detected) {
+        if (h.screenX < 0.22) {
+          edgePanX -= ((0.22 - h.screenX) / 0.22) * 1.35;
+        } else if (h.screenX > 0.78) {
+          edgePanX += ((h.screenX - 0.78) / 0.22) * 1.35;
+        }
+        if (h.screenY < 0.18) {
+          edgePanY -= ((0.18 - h.screenY) / 0.18) * 1.1;
+        } else if (h.screenY > 0.82) {
+          edgePanY += ((h.screenY - 0.82) / 0.18) * 1.1;
+        }
+      }
+      // Free-hand keyboard camera turn (A/D, Q/E, Left/Right arrows)
+      if (this.keys.has('KeyA') || this.keys.has('KeyQ') || this.keys.has('ArrowLeft')) edgePanX -= 1.3;
+      if (this.keys.has('KeyD') || this.keys.has('KeyE') || this.keys.has('ArrowRight')) edgePanX += 1.3;
+    } else if (this.mode === 'webcam' && this.handTracker && this.handTracker.ready) {
       const lh = this.handTracker.hands.left;
       const rh = this.handTracker.hands.right;
       leftPos = { x: lh.screenX, y: lh.screenY };
       rightPos = { x: rh.screenX, y: rh.screenY };
       leftDown = lh.detected && lh.isFist;
       rightDown = rh.detected && rh.isFist;
-      boostDown = leftDown && rightDown;
+      boostDown = (leftDown && rightDown) || this.keys.has('Space');
       railAssist = true;
 
       // Edge-Panning deadzone (outer 15% of screen)

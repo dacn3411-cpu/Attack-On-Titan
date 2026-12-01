@@ -182,7 +182,12 @@ export class HandTracker {
     let leftMatch = null;
     let rightMatch = null;
 
-    if (detectedList.length === 2) {
+    if (this.singleHandMode) {
+      // Single-hand mode: whichever hand is visible drives the primary reticle
+      if (detectedList.length > 0) {
+        leftMatch = detectedList[0];
+      }
+    } else if (detectedList.length === 2) {
       detectedList.sort((a, b) => a.palmX - b.palmX);
       leftMatch = detectedList[0];
       rightMatch = detectedList[1];
@@ -194,6 +199,12 @@ export class HandTracker {
 
     this._updateSingleHand(this.hands.left, leftMatch);
     this._updateSingleHand(this.hands.right, rightMatch);
+  }
+
+  getPrimaryHand() {
+    if (this.hands.left.detected) return this.hands.left;
+    if (this.hands.right.detected) return this.hands.right;
+    return this.hands.left;
   }
 
   /**

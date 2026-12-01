@@ -51,17 +51,21 @@
       </div>
 
       <div class="section-label">2. 입력 장치 선택</div>
-      <div class="btn-group">
-        <button class="choice-btn" data-input-mode="webcam">
-          <strong>웹캠 양손 트래킹</strong>
-          <span>MediaPipe 21관절 주먹/펼침 + 캘리브레이션</span>
+      <div class="btn-group input-grid">
+        <button class="choice-btn active" data-input-mode="webcam1">
+          <strong>🖐 웹캠 한손 모드 (추천)</strong>
+          <span>편한 한 손으로 조준·주먹 발사 / 화면 끝으로 시선 회전</span>
         </button>
-        <button class="choice-btn active" data-input-mode="pc">
-          <strong>PC 마우스 + 키보드</strong>
+        <button class="choice-btn" data-input-mode="webcam">
+          <strong>🙌 웹캠 양손 모드</strong>
+          <span>왼손(파랑)·오른손(주황) 독립 조준 + 양손 부스터</span>
+        </button>
+        <button class="choice-btn" data-input-mode="pc">
+          <strong>🖱 PC 마우스 + 키보드</strong>
           <span>좌클릭(왼손) · 우클릭(오른손) · Space(부스터) · WASD</span>
         </button>
         <button class="choice-btn" data-input-mode="tablet">
-          <strong>태블릿 터치</strong>
+          <strong>📱 태블릿 터치</strong>
           <span>화면 드래그 시점 + 좌/우/부스터 대형 터치 패드</span>
         </button>
       </div>
