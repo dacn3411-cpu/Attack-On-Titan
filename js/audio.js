@@ -414,6 +414,7 @@ export class SoundEngine {
 
   /** Dramatic Titan grab & devour crunch SFX */
   playDevour() {
+    if (this._playCustomSfx('devour', 0.85)) return;
     if (!this._canPlay()) return;
     const t = this.ctx.currentTime;
 

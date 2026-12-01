@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { SoundEngine } from './audio.js';
+import { SoundEngine } from './audio.js?v=18';
 import { WalledCityWorld } from './world.js';
 import { TitanManager } from './titans.js';
 import { ODMPhysics } from './physics.js';
