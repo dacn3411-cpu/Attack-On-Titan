@@ -306,20 +306,30 @@ export class SoundEngine {
     noise.start(t);
   }
 
-  // ---- Dual-Context BGM System ----
-  // Menu BGM: ./audio/bgm1.mp3 starting at 35s with smooth 2.5s fade-in (loops)
-  // Battle BGM: ./audio/bgm2.mp3 looping continuously throughout gameplay
+  // ---- Dual-Context Preloaded BGM System ----
+  // Menu BGM (bgm1.mp3): preloaded at startup, starts at 35s with 2.5s fade-in (loops)
+  // Battle BGM (bgm2.mp3): preloaded at startup, plays INSTANTLY with zero delay on deploy (loops)
 
   _initBGM() {
-    if (this.bgmAudio) return;
+    if (this.menuAudio) return;
     this.bgmMuted = false;
     this.bgmContext = 'none'; // 'menu' | 'battle'
     this._fadeInterval = null;
+    this._menuUnlockBound = false;
 
-    this.bgmAudio = new Audio();
-    this.bgmAudio.preload = 'auto';
-    this.bgmAudio.loop = true;
-    this.bgmAudio.volume = 0;
+    this.menuAudio = new Audio('./audio/bgm1.mp3');
+    this.menuAudio.preload = 'auto';
+    this.menuAudio.loop = true;
+    this.menuAudio.volume = 0;
+
+    this.battleAudio = new Audio('./audio/bgm2.mp3');
+    this.battleAudio.preload = 'auto';
+    this.battleAudio.loop = true;
+    this.battleAudio.volume = 0.52;
+
+    // Kick off background buffering immediately so Battle BGM starts with 0ms delay
+    this.menuAudio.load();
+    this.battleAudio.load();
   }
 
   _clearFade() {
@@ -329,122 +339,113 @@ export class SoundEngine {
     }
   }
 
-  _fadeIn(targetVol = 0.52, durationMs = 2500) {
+  _fadeIn(audioEl, targetVol = 0.52, durationMs = 2500) {
     this._clearFade();
-    if (!this.bgmAudio) return;
+    if (!audioEl) return;
     const steps = 25;
     const stepTime = durationMs / steps;
     let currentStep = 0;
-    this.bgmAudio.volume = 0;
+    audioEl.volume = 0;
     this._fadeInterval = setInterval(() => {
       currentStep++;
-      if (!this.bgmAudio || this.bgmMuted || this.bgmAudio.paused) {
+      if (!audioEl || this.bgmMuted || audioEl.paused) {
         this._clearFade();
         return;
       }
-      this.bgmAudio.volume = Math.min(targetVol, (currentStep / steps) * targetVol);
+      audioEl.volume = Math.min(targetVol, (currentStep / steps) * targetVol);
       if (currentStep >= steps) this._clearFade();
     }, stepTime);
   }
 
   /**
-   * Play Track 1 (bgm1.mp3) from 35 seconds with smooth fade-in on Main Menu
+   * Play Track 1 (bgm1.mp3) from 35 seconds with 2.5s fade-in on Main Menu
    */
   playMenuBGM() {
     this._initBGM();
     this.bgmContext = 'menu';
+    this._clearFade();
+    this.battleAudio.pause();
+    this.battleAudio.currentTime = 0;
     if (this.bgmMuted) return;
 
-    const src = './audio/bgm1.mp3';
-    const audio = this.bgmAudio;
+    const audio = this.menuAudio;
 
-    const startAt35AndFade = () => {
-      try {
-        if (audio.duration && audio.duration > 36) {
+    const attemptStart = () => {
+      if (this.bgmContext !== 'menu' || this.bgmMuted) return;
+      if (!audio.paused && audio.currentTime >= 34) return;
+
+      const seekTo35 = () => {
+        try {
           audio.currentTime = 35;
-        } else {
-          audio.currentTime = 35;
-        }
-      } catch (e) {
-        // Seek will apply once metadata loads
+        } catch (e) {}
+      };
+
+      if (audio.readyState >= 1) {
+        seekTo35();
+      } else {
+        audio.addEventListener('loadedmetadata', seekTo35, { once: true });
       }
-      audio.loop = true;
+
+      audio.volume = 0;
       const p = audio.play();
       if (p && typeof p.then === 'function') {
         p.then(() => {
-          this._fadeIn(0.52, 2500);
+          if (audio.currentTime < 34) seekTo35();
+          this._fadeIn(audio, 0.52, 2500);
         }).catch(() => {
-          // Browser blocked autoplay prior to first user gesture -> retry on first click/key on menu
+          // Browser blocked autoplay before user interaction -> bind capture-phase unlock on any menu click/key
+          if (!this._menuUnlockBound) {
+            this._menuUnlockBound = true;
+            const onFirstGesture = () => {
+              this._menuUnlockBound = false;
+              if (this.bgmContext === 'menu' && !this.bgmMuted) {
+                attemptStart();
+              }
+            };
+            window.addEventListener('pointerdown', onFirstGesture, { once: true, capture: true });
+            window.addEventListener('keydown', onFirstGesture, { once: true, capture: true });
+          }
+        });
+      }
+    };
+
+    attemptStart();
+  }
+
+  /**
+   * Play preloaded Track 2 (bgm2.mp3) INSTANTLY and loop continuously during gameplay
+   */
+  playBattleBGM() {
+    this._initBGM();
+    this.bgmContext = 'battle';
+    this._clearFade();
+    this.menuAudio.pause();
+    if (this.bgmMuted) return;
+
+    const audio = this.battleAudio;
+    audio.volume = 0.52;
+    audio.loop = true;
+    if (audio.paused) {
+      audio.currentTime = 0;
+      const p = audio.play();
+      if (p && typeof p.catch === 'function') {
+        p.catch(() => {
           const retry = () => {
-            if (!this.bgmMuted && this.bgmContext === 'menu') {
-              this.playMenuBGM();
+            if (!this.bgmMuted && this.bgmContext === 'battle' && audio.paused) {
+              audio.play().catch(() => {});
             }
           };
           window.addEventListener('pointerdown', retry, { once: true });
           window.addEventListener('keydown', retry, { once: true });
         });
       }
-    };
-
-    if (audio._trackSrc !== src) {
-      this._clearFade();
-      audio.pause();
-      audio._trackSrc = src;
-      audio.src = src;
-      audio.volume = 0;
-      const onMeta = () => {
-        audio.removeEventListener('loadedmetadata', onMeta);
-        if (this.bgmContext === 'menu' && !this.bgmMuted) {
-          startAt35AndFade();
-        }
-      };
-      audio.addEventListener('loadedmetadata', onMeta);
-      audio.load();
-      // Also attempt immediate start in case metadata is cached
-      if (audio.readyState >= 1) startAt35AndFade();
-    } else if (audio.paused) {
-      startAt35AndFade();
-    }
-  }
-
-  /**
-   * Play Track 2 (bgm2.mp3) continuously looped during gameplay
-   */
-  playBattleBGM() {
-    this._initBGM();
-    this.bgmContext = 'battle';
-    if (this.bgmMuted) return;
-
-    const src = './audio/bgm2.mp3';
-    const audio = this.bgmAudio;
-    this._clearFade();
-
-    if (audio._trackSrc !== src) {
-      audio.pause();
-      audio._trackSrc = src;
-      audio.src = src;
-      audio.currentTime = 0;
-    }
-
-    audio.loop = true;
-    audio.volume = 0.52;
-    const p = audio.play();
-    if (p && typeof p.catch === 'function') {
-      p.catch(() => {
-        const retry = () => {
-          if (!this.bgmMuted && this.bgmContext === 'battle' && audio.paused) {
-            audio.play().catch(() => {});
-          }
-        };
-        window.addEventListener('pointerdown', retry, { once: true });
-        window.addEventListener('keydown', retry, { once: true });
-      });
     }
   }
 
   stopBGM() {
     this._clearFade();
-    if (this.bgmAudio) this.bgmAudio.pause();
+    if (this.menuAudio) this.menuAudio.pause();
+    if (this.battleAudio) this.battleAudio.pause();
   }
 
   toggleBGM() {
