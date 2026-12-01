@@ -170,22 +170,21 @@ export class ODMPhysics {
     w.retractEnd.copy(w.anchor);
     w.attachedTitan = null;
 
-    // Slingshot upward vault after wire movement so player soars high into the air
+    // Big slingshot upward vault after wire movement so player rockets high above rooftops
     if (!silent) {
-      this.launchUpward(22);
+      this.launchUpward(42);
       this.sound.playWireRelease();
     }
   }
 
   /**
-   * Launch player high into the air (used on wire release, target hit, and titan slash)
+   * Launch player high into the air (used on wire release, boost start, target hit, and titan slash)
    */
-  launchUpward(minUpVel = 22) {
-    this.velocity.y = Math.max(this.velocity.y + minUpVel * 0.55, minUpVel);
-    // Emit upward gas burst particles beneath player
+  launchUpward(minUpVel = 42) {
+    this.velocity.y = Math.max(this.velocity.y + minUpVel * 0.45, minUpVel);
     const burstPos = this.position.clone();
     burstPos.y -= 1.2;
-    this.world.emitParticles(burstPos, 10, 0xeef6ff, 11, 0.45, 1.15);
+    this.world.emitParticles(burstPos, 8, 0xeef6ff, 12, 0.4, 1.1);
   }
 
   getSpeed() {
@@ -216,31 +215,26 @@ export class ODMPhysics {
       this.pitch = THREE.MathUtils.clamp(this.pitch - controls.edgePanY * dt * 0.95, -1.1, 0.95);
     }
 
-    // Gentle Avenue Rail Assist in Webcam mode (keeps flight aligned toward central avenue unless turning)
     if (controls.railAssist && Math.abs(controls.edgePanX || 0) < 0.05) {
-      // Gently steer back toward -Z axis if drifting too far sideways
       if (Math.abs(this.position.x) > 22) {
-        const pullCenter = -Math.sign(this.position.x) * 8.0 * dt;
-        this.velocity.x += pullCenter;
+        this.velocity.x += -Math.sign(this.position.x) * 8.0 * dt;
       }
     }
 
-    // 2. Gravity (with gentle air-glide & low-altitude cushion when assistMode is active)
-    const activeGravity = this.assistMode ? this.gravity * 0.78 : this.gravity;
+    // 2. Gravity (light & floaty for dramatic high-altitude ODM soaring)
+    const activeGravity = this.assistMode ? 9.5 : this.gravity;
     this.velocity.y -= activeGravity * dt;
 
     if (this.assistMode) {
-      // Cap downward fall speed so player never plummets uncontrollably
-      if (this.velocity.y < -14) {
-        this.velocity.y = THREE.MathUtils.lerp(this.velocity.y, -14, Math.min(1, dt * 6));
+      if (this.velocity.y < -13) {
+        this.velocity.y = THREE.MathUtils.lerp(this.velocity.y, -13, Math.min(1, dt * 6));
       }
-      // Gentle low-altitude gas cushion so player stays in comfortable combat altitude
-      if (this.position.y < 12 && this.velocity.y < 2) {
-        this.velocity.y += (12 - this.position.y) * 2.2 * dt;
+      if (this.position.y < 14 && this.velocity.y < 3) {
+        this.velocity.y += (14 - this.position.y) * 2.5 * dt;
       }
     }
 
-    // 3. WASD / Micro-thrust adjustments (responsive jetpack-like steering for PC)
+    // 3. WASD / Micro-thrust adjustments
     const forward = new THREE.Vector3(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
     const right = new THREE.Vector3(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
     const moveAccel = controls.sprint ? 36 : 24;
@@ -261,25 +255,19 @@ export class ODMPhysics {
       if (dist < 0.5) continue;
       const dir = toAnchor.divideScalar(dist);
 
-      // Reel in restLength smoothly while wire is engaged
-      w.restLength = Math.max(this.minWireLength, w.restLength - 26.0 * dt);
-
-      // Direct ODM winch pull force
+      w.restLength = Math.max(this.minWireLength, w.restLength - 28.0 * dt);
       this.velocity.addScaledVector(dir, this.wirePullAccel * dt);
 
-      // Spring tension + Pendulum Rope Constraint when taut
       if (dist > w.restLength) {
         const stretch = dist - w.restLength;
         this.velocity.addScaledVector(dir, stretch * this.springK * dt);
 
-        // Remove outward radial velocity component for crisp pendulum swing
         const radialVel = this.velocity.dot(dir);
         if (radialVel < 0) {
           this.velocity.addScaledVector(dir, -radialVel * 0.92);
         }
       }
 
-      // Orbit Assist: if attached to a Titan, pull cleanly toward the Titan's nape
       if (w.attachedTitan && w.attachedTitan.alive && dist < 45) {
         const napeTarget = new THREE.Vector3();
         w.attachedTitan.napeMesh.getWorldPosition(napeTarget);
@@ -290,37 +278,44 @@ export class ODMPhysics {
       lateralTorque += right.dot(dir);
     }
 
-    // 5. Gas Booster (Both hands fist OR Spacebar)
+    // 5. Gas Booster (Both hands fist OR Spacebar — rockets upward!)
     const wantsBoost = controls.boost && this.gas > 1;
     this.isBoosting = wantsBoost;
     if (wantsBoost) {
       const camFwd = this.getForwardVector();
       this.velocity.addScaledVector(camFwd, this.boostAccel * dt);
-      // Strong upward lift during boost to soar high into the air
-      this.velocity.y += 22.0 * dt;
-      this.gas = Math.max(0, this.gas - 15.0 * dt);
+      this.velocity.y += 38.0 * dt;
+      this.gas = Math.max(0, this.gas - 14.0 * dt);
 
-      // Emit white gas burst particles behind player
-      const rearPos = this.position.clone().addScaledVector(camFwd, -1.8);
-      rearPos.y -= 0.7;
-      if (Math.random() < 0.65) {
-        this.world.emitParticles(rearPos, 1, 0xeef6ff, 7, 0.35, 0.9);
+      if (Math.random() < 0.45) {
+        const rearPos = this.position.clone().addScaledVector(camFwd, -1.8);
+        rearPos.y -= 0.7;
+        this.world.emitParticles(rearPos, 1, 0xeef6ff, 7, 0.3, 0.85);
       }
       this.sound.setGasLoop(true);
     } else {
-      this.gas = Math.min(this.maxGas, this.gas + 15.0 * dt);
+      this.gas = Math.min(this.maxGas, this.gas + 16.0 * dt);
       this.sound.setGasLoop(false);
     }
 
-    // 6. Air Resistance & Speed Cap
-    const dragFactor = Math.max(0, 1 - this.airDrag * dt);
-    this.velocity.multiplyScalar(dragFactor);
-
-    const maxSpeed = wantsBoost ? 68 : 48;
-    const speed = this.velocity.length();
-    if (speed > maxSpeed) {
-      this.velocity.multiplyScalar(maxSpeed / speed);
+    // 6. Horizontal Drag & Separate Speed Caps (never squash upward launch velocity!)
+    const horizDrag = Math.max(0, 1 - 0.24 * dt);
+    this.velocity.x *= horizDrag;
+    this.velocity.z *= horizDrag;
+    // Only apply very light vertical drag when rising so jumps soar high
+    if (this.velocity.y > 0) {
+      this.velocity.y *= Math.max(0, 1 - 0.08 * dt);
     }
+
+    const maxHoriz = wantsBoost ? 64 : 48;
+    const horizSpeed = Math.hypot(this.velocity.x, this.velocity.z);
+    if (horizSpeed > maxHoriz) {
+      const s = maxHoriz / horizSpeed;
+      this.velocity.x *= s;
+      this.velocity.z *= s;
+    }
+    this.velocity.y = THREE.MathUtils.clamp(this.velocity.y, -28, 60);
+    const speed = this.velocity.length();
 
     // 7. Integrate Position + AABB Building Collisions
     this.position.addScaledVector(this.velocity, dt);

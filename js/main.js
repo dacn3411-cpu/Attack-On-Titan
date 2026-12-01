@@ -116,7 +116,7 @@ class AOTGameApp {
     try {
       this.renderer = new THREE.WebGLRenderer({
         canvas: this.dom.canvas,
-        antialias: true,
+        antialias: false,
         powerPreference: 'high-performance',
       });
     } catch (err) {
@@ -124,7 +124,7 @@ class AOTGameApp {
       throw err;
     }
 
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.0));
     this.renderer.setSize(window.innerWidth, window.innerHeight);
 
     this.scene = new THREE.Scene();
@@ -534,11 +534,11 @@ class AOTGameApp {
       }
     }
 
-    // 3. Buildings & Outer Walls
-    const worldHits = this.raycaster.intersectObjects(this.world.raycastMeshes, false);
-    if (worldHits.length > 0) {
+    // 3. Ultra-fast O(N) AABB Raycast for Buildings & Outer Walls
+    const worldPoint = this.world.raycastBuildings(this.raycaster.ray, 185);
+    if (worldPoint) {
       return {
-        point: worldHits[0].point,
+        point: worldPoint,
         vmiTarget: null,
         titan: null,
         valid: true,
@@ -565,9 +565,9 @@ class AOTGameApp {
       }
       if (res.hit) {
         this.sound.playTargetHit(this.vmi.metrics.combo);
-        this.world.emitParticles(rayHit.point, 14, side === 'left' ? 0x38bdf8 : 0xf97316, 12, 0.5, 1.0);
+        this.world.emitParticles(rayHit.point, 10, side === 'left' ? 0x38bdf8 : 0xf97316, 12, 0.45, 1.0);
         this._showFeedback(res.message, 'success', 1.3);
-        this.physics.launchUpward(20);
+        this.physics.launchUpward(42);
       }
     }
 
@@ -600,6 +600,7 @@ class AOTGameApp {
     // Handle Wire Firing / Release / Booster
     if (ctrl.boostPressed) {
       this.sound.playGasBurst();
+      this.physics.launchUpward(36);
       // If aiming at a red 'both' target, evaluate immediately
       if (hitL.vmiTarget && hitL.vmiTarget.handType === 'both') {
         this._handleFireWire('left', hitL, true);
@@ -652,7 +653,7 @@ class AOTGameApp {
       for (const ev of titanEvents) {
         if (ev.type === 'nape_kill') {
           this.physics.triggerSlash(0.55);
-          this.physics.launchUpward(28);
+          this.physics.launchUpward(52);
           this.sound.playBladeSlash(true);
           this.vmi.recordTitanHit('nape');
           this._showFeedback("CRITICAL HIT! TITAN'S NAPE DESTROYED!", 'critical', 2.4);
@@ -663,7 +664,7 @@ class AOTGameApp {
           }
         } else if (ev.type === 'eye_stun') {
           this.physics.triggerSlash(0.3);
-          this.physics.launchUpward(24);
+          this.physics.launchUpward(44);
           this.sound.playBladeSlash(false);
           this.vmi.recordTitanHit('eye');
           this._showFeedback("CRITICAL HIT! TITAN'S EYE DAMAGED! STUNNED FOR 5 SECONDS!", 'stun', 2.4);
