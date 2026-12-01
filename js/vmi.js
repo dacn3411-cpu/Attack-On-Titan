@@ -131,14 +131,14 @@ export class VMISystem {
       : 0.7;
     const aimScore = Math.max(0, Math.min(30, Math.round(accRatio * 30)));
 
-    // 2. 2-Stage Reaction Time (20 pts — calibrated for 3D city flight & webcam pipeline)
+    // 2. 2-Stage Reaction Time (20 pts — calibrated for 3D ODM flight & intentional grapple timing)
     const avgAim = this.getAvgAimRT();
     const avgMotor = this.getAvgMotorRT();
     const aimRtScore = avgAim === 0 ? 10 : Math.round(
-      THREE.MathUtils.clamp((2400 - avgAim) / (2400 - 700), 0, 1) * 12
+      THREE.MathUtils.clamp((3200 - avgAim) / (3200 - 1200), 0, 1) * 12
     );
     const motorRtScore = avgMotor === 0 ? 7 : Math.round(
-      THREE.MathUtils.clamp((1200 - avgMotor) / (1200 - 350), 0, 1) * 8
+      THREE.MathUtils.clamp((2200 - avgMotor) / (2200 - 900), 0, 1) * 8
     );
     const rtScore = Math.max(0, Math.min(20, aimRtScore + motorRtScore));
 

@@ -3,7 +3,7 @@ import { SoundEngine } from './audio.js';
 import { WalledCityWorld } from './world.js';
 import { TitanManager } from './titans.js';
 import { ODMPhysics } from './physics.js';
-import { VMISystem } from './vmi.js';
+import { VMISystem } from './vmi.js?v=15';
 import { HandTracker } from './handTracker.js';
 import { InputController } from './input.js';
 
