@@ -267,10 +267,10 @@ export class TitanManager {
       t.napeMesh.getWorldPosition(napeWorld);
       t.eyeMesh.getWorldPosition(eyeWorld);
 
-      // A) NAPE KILL: intersection + minimum approach speed >= 18 m/s (or 14 m/s if titan is stunned)
-      const requiredSpeed = t.state === 'stunned' ? 14 : 18;
+      // A) NAPE KILL: forgiving intersection + approachable speed (>= 10 m/s, or >= 7 m/s when stunned)
+      const requiredSpeed = t.state === 'stunned' ? 7 : 10;
       const napeDist = this._pointToSegmentDist(napeWorld, prevPlayerPos, playerPos, segDir);
-      if (napeDist <= 3.6 * t.scale && playerSpeed >= requiredSpeed) {
+      if (napeDist <= 5.8 * t.scale && playerSpeed >= requiredSpeed) {
         t.alive = false;
         t.state = 'defeated';
         t.napeMesh.visible = false;
@@ -282,10 +282,10 @@ export class TitanManager {
         continue;
       }
 
-      // B) EYE STUN: accurate pass near eyes (any speed >= 8 m/s) -> 5s Stun
+      // B) EYE STUN: accurate pass near eyes (speed >= 5 m/s) -> 5s Stun
       if (t.state !== 'stunned') {
         const eyeDist = this._pointToSegmentDist(eyeWorld, prevPlayerPos, playerPos, segDir);
-        if (eyeDist <= 3.1 * t.scale && playerSpeed >= 8) {
+        if (eyeDist <= 4.8 * t.scale && playerSpeed >= 5) {
           t.state = 'stunned';
           t.stunTimer = 5.0;
           this.world.emitParticles(eyeWorld, 18, 0xfacc15, 12, 0.65, 1.1);

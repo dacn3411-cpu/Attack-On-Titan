@@ -84,8 +84,8 @@ export class VMISystem {
     this.clearTargets();
 
     const diff = this.difficulty;
-    const baseRadius = THREE.MathUtils.lerp(2.7, 1.35, (diff - 1) / 9);
-    const moveSpeed = THREE.MathUtils.lerp(2.5, 11.0, (diff - 1) / 9);
+    const baseRadius = THREE.MathUtils.lerp(3.9, 1.8, (diff - 1) / 9);
+    const moveSpeed = THREE.MathUtils.lerp(1.6, 8.5, (diff - 1) / 9);
 
     const flatFwd = new THREE.Vector3(forwardDir.x, 0, forwardDir.z);
     if (flatFwd.lengthSq() < 0.01) flatFwd.set(0, 0, -1);

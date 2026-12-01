@@ -28,14 +28,15 @@ export class ODMPhysics {
     this.maxGas = 100;
     this.isBoosting = false;
 
-    // Physics constants
-    this.gravity = 24.0;
-    this.maxWireLength = 155;
-    this.minWireLength = 6;
-    this.airDrag = 0.24;
-    this.wirePullAccel = 56.0;
-    this.springK = 26.0;
-    this.boostAccel = 44.0;
+    // Physics constants (tuned for responsive, accessible ODM flight)
+    this.assistMode = true; // Beginner flight assist (gentle glide + anti-stall)
+    this.gravity = 11.5;
+    this.maxWireLength = 185;
+    this.minWireLength = 4;
+    this.airDrag = 0.34;
+    this.wirePullAccel = 64.0;
+    this.springK = 22.0;
+    this.boostAccel = 48.0;
 
     // Wires state
     this.wires = {
@@ -208,13 +209,25 @@ export class ODMPhysics {
       }
     }
 
-    // 2. Gravity
-    this.velocity.y -= this.gravity * dt;
+    // 2. Gravity (with gentle air-glide & low-altitude cushion when assistMode is active)
+    const activeGravity = this.assistMode ? this.gravity * 0.78 : this.gravity;
+    this.velocity.y -= activeGravity * dt;
 
-    // 3. WASD / Micro-thrust adjustments (helpful for PC & fine positioning)
+    if (this.assistMode) {
+      // Cap downward fall speed so player never plummets uncontrollably
+      if (this.velocity.y < -14) {
+        this.velocity.y = THREE.MathUtils.lerp(this.velocity.y, -14, Math.min(1, dt * 6));
+      }
+      // Gentle low-altitude gas cushion so player stays in comfortable combat altitude
+      if (this.position.y < 12 && this.velocity.y < 2) {
+        this.velocity.y += (12 - this.position.y) * 2.2 * dt;
+      }
+    }
+
+    // 3. WASD / Micro-thrust adjustments (responsive jetpack-like steering for PC)
     const forward = new THREE.Vector3(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
     const right = new THREE.Vector3(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
-    const moveAccel = controls.sprint ? 26 : 15;
+    const moveAccel = controls.sprint ? 36 : 24;
     if (controls.moveZ) {
       this.velocity.addScaledVector(forward, controls.moveZ * moveAccel * dt);
     }
@@ -233,7 +246,7 @@ export class ODMPhysics {
       const dir = toAnchor.divideScalar(dist);
 
       // Reel in restLength smoothly while wire is engaged
-      w.restLength = Math.max(this.minWireLength, w.restLength - 22.0 * dt);
+      w.restLength = Math.max(this.minWireLength, w.restLength - 26.0 * dt);
 
       // Direct ODM winch pull force
       this.velocity.addScaledVector(dir, this.wirePullAccel * dt);
@@ -250,11 +263,12 @@ export class ODMPhysics {
         }
       }
 
-      // Orbit Assist: if attached to a Titan, add tangential swing force so player arcs cleanly behind the nape
-      if (w.attachedTitan && dist < 35) {
-        const tangent = new THREE.Vector3(-dir.z, 0, dir.x).normalize();
-        const sideSign = w.side === 'left' ? 1 : -1;
-        this.velocity.addScaledVector(tangent, sideSign * 16.0 * dt);
+      // Orbit Assist: if attached to a Titan, pull cleanly toward the Titan's nape
+      if (w.attachedTitan && w.attachedTitan.alive && dist < 45) {
+        const napeTarget = new THREE.Vector3();
+        w.attachedTitan.napeMesh.getWorldPosition(napeTarget);
+        const toNape = napeTarget.sub(this.position).normalize();
+        this.velocity.addScaledVector(toNape, 28.0 * dt);
       }
 
       lateralTorque += right.dot(dir);
@@ -266,9 +280,9 @@ export class ODMPhysics {
     if (wantsBoost) {
       const camFwd = this.getForwardVector();
       this.velocity.addScaledVector(camFwd, this.boostAccel * dt);
-      // Slight upward lift during boost to maintain altitude
-      this.velocity.y += 9.5 * dt;
-      this.gas = Math.max(0, this.gas - 22.0 * dt);
+      // Upward lift during boost to easily climb and stay airborne
+      this.velocity.y += 14.5 * dt;
+      this.gas = Math.max(0, this.gas - 15.0 * dt);
 
       // Emit white gas burst particles behind player
       const rearPos = this.position.clone().addScaledVector(camFwd, -1.8);
@@ -278,7 +292,7 @@ export class ODMPhysics {
       }
       this.sound.setGasLoop(true);
     } else {
-      this.gas = Math.min(this.maxGas, this.gas + 9.5 * dt);
+      this.gas = Math.min(this.maxGas, this.gas + 15.0 * dt);
       this.sound.setGasLoop(false);
     }
 
@@ -286,7 +300,7 @@ export class ODMPhysics {
     const dragFactor = Math.max(0, 1 - this.airDrag * dt);
     this.velocity.multiplyScalar(dragFactor);
 
-    const maxSpeed = wantsBoost ? 78 : 62;
+    const maxSpeed = wantsBoost ? 68 : 48;
     const speed = this.velocity.length();
     if (speed > maxSpeed) {
       this.velocity.multiplyScalar(maxSpeed / speed);

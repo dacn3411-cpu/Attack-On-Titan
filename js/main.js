@@ -16,7 +16,7 @@ class AOTGameApp {
     this.state = 'menu'; // 'menu' | 'calibrating' | 'playing' | 'paused' | 'report'
     this.gameMode = 'combined'; // 'hunt' | 'vmi' | 'combined'
     this.inputMode = 'pc';      // 'webcam' | 'pc' | 'tablet'
-    this.difficulty = 3;
+    this.difficulty = 1;
     this.sessionDuration = 90;  // seconds
     this.timeRemaining = 90;
 
@@ -95,6 +95,7 @@ class AOTGameApp {
       tabRight: document.getElementById('tab-btn-right'),
       tabBoost: document.getElementById('tab-btn-boost'),
       // Action buttons
+      assistBtn: document.getElementById('btn-assist'),
       muteBtn: document.getElementById('btn-mute'),
       pauseBtn: document.getElementById('btn-pause'),
       finishBtn: document.getElementById('btn-finish'),
@@ -201,6 +202,18 @@ class AOTGameApp {
 
     this.dom.startBtn.addEventListener('click', () => this.handleStartClicked());
     this.dom.calibSkipBtn.addEventListener('click', () => this._beginGameplay());
+
+    this.dom.assistBtn.addEventListener('click', () => {
+      this.physics.assistMode = !this.physics.assistMode;
+      this.dom.assistBtn.textContent = this.physics.assistMode ? '🎯 보조 ON' : '🎯 보조 OFF';
+      this._showFeedback(
+        this.physics.assistMode
+          ? '비행·자석 조준 보조 ON (완속 낙하 + 락온 확대)'
+          : '비행·자석 조준 보조 OFF (리얼 하드코어 모드)',
+        'info',
+        1.6
+      );
+    });
 
     this.dom.muteBtn.addEventListener('click', () => {
       this.sound.setMuted(!this.sound.muted);
@@ -444,21 +457,66 @@ class AOTGameApp {
     this.ndc.set(screenX * 2 - 1, -(screenY * 2 - 1));
     this.raycaster.setFromCamera(this.ndc, this.camera);
 
-    // 1. Check VMI Targets first (priority for training)
-    const vmiMeshes = this.vmi.getActiveMeshes();
-    if (vmiMeshes.length > 0) {
-      const targetHits = this.raycaster.intersectObjects(vmiMeshes, false);
-      if (targetHits.length > 0) {
-        return {
-          point: targetHits[0].point,
-          vmiTarget: targetHits[0].object.userData.targetRef,
-          titan: null,
-          valid: true,
-        };
+    const assistRadius = this.physics.assistMode ? 0.085 : 0.032; // Normalized screen radius
+    const proj = new THREE.Vector3();
+
+    // 0. Magnetic Aim Assist for VMI Targets (screen-space cone lock-on)
+    let bestVmi = null;
+    let bestVmiDist = assistRadius;
+    for (const t of this.vmi.targets) {
+      if (!t.alive) continue;
+      const dist3d = this.camera.position.distanceTo(t.mesh.position);
+      if (dist3d > 175) continue;
+      proj.copy(t.mesh.position).project(this.camera);
+      if (proj.z > 1) continue; // Behind camera
+      const sx = (proj.x + 1) * 0.5;
+      const sy = (1 - proj.y) * 0.5;
+      const d = Math.hypot(sx - screenX, sy - screenY);
+      if (d < bestVmiDist) {
+        bestVmiDist = d;
+        bestVmi = t;
       }
     }
+    if (bestVmi) {
+      return {
+        point: bestVmi.mesh.position.clone(),
+        vmiTarget: bestVmi,
+        titan: null,
+        valid: true,
+      };
+    }
 
-    // 2. Check Titan bodies & weakpoints
+    // 1. Magnetic Aim Assist for Titan Nape & Eye Weakpoints
+    let bestTitanHit = null;
+    let bestTitanDist = assistRadius * 0.95;
+    const wpPos = new THREE.Vector3();
+    for (const titan of this.titans.titans) {
+      if (!titan.alive) continue;
+      for (const mesh of [titan.napeMesh, titan.eyeMesh]) {
+        mesh.getWorldPosition(wpPos);
+        const dist3d = this.camera.position.distanceTo(wpPos);
+        if (dist3d > 170) continue;
+        proj.copy(wpPos).project(this.camera);
+        if (proj.z > 1) continue;
+        const sx = (proj.x + 1) * 0.5;
+        const sy = (1 - proj.y) * 0.5;
+        const d = Math.hypot(sx - screenX, sy - screenY);
+        if (d < bestTitanDist) {
+          bestTitanDist = d;
+          bestTitanHit = { point: wpPos.clone(), titan };
+        }
+      }
+    }
+    if (bestTitanHit) {
+      return {
+        point: bestTitanHit.point,
+        vmiTarget: null,
+        titan: bestTitanHit.titan,
+        valid: true,
+      };
+    }
+
+    // 2. Exact Raycast for Titan bodies
     if (this.titans.hitMeshes.length > 0) {
       const titanHits = this.raycaster.intersectObjects(this.titans.hitMeshes, false);
       if (titanHits.length > 0) {
@@ -476,7 +534,7 @@ class AOTGameApp {
       }
     }
 
-    // 3. Check Buildings & Outer Walls
+    // 3. Buildings & Outer Walls
     const worldHits = this.raycaster.intersectObjects(this.world.raycastMeshes, false);
     if (worldHits.length > 0) {
       return {
