@@ -4,6 +4,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>조사병단 거인 토벌 훈련 — Attack on Titan: ODM VMI Training</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;900&family=Noto+Serif+KR:wght@600;700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
   <link rel="stylesheet" href="./css/style.css" />
   <script type="importmap">
     {
@@ -21,10 +25,10 @@
   <!-- TITAN GRAB ESCAPE WARNING -->
   <div id="grab-warning" class="hidden" role="alert">
     <div class="grab-warning-head">
-      <span class="grab-alert-tag">⚠ TITAN GRAB ALERT</span>
+      <span class="grab-alert-tag">⚠ TITAN GRAB // EMERGENCY</span>
       <span id="grab-timer-text" class="grab-timer-text">2.2s</span>
     </div>
-    <div class="grab-warning-sub">거인에게 포착됨! 와이어 발사 / 부스터로 즉시 탈출하라!</div>
+    <div class="grab-warning-sub">거인에게 포착됨! 와이어 발사 / 가스 부스터로 즉시 탈출하라!</div>
     <div class="grab-bar-track">
       <div id="grab-bar-fill" class="grab-bar-fill"></div>
     </div>
@@ -40,47 +44,55 @@
 
       <div class="command-header">
         <div class="emblem-wrap" aria-hidden="true">
-          <!-- Survey Corps Wings of Freedom Shield Emblem -->
-          <svg class="wings-emblem" viewBox="0 0 88 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <!-- Survey Corps Wings of Freedom Shield & Crossed Blades Emblem -->
+          <svg class="wings-emblem" viewBox="0 0 100 112" fill="none" xmlns="http://www.w3.org/2000/svg">
             <defs>
-              <linearGradient id="shieldBg" x1="44" y1="6" x2="44" y2="94" gradientUnits="userSpaceOnUse">
-                <stop offset="0%" stop-color="#223023"/>
-                <stop offset="55%" stop-color="#141d18"/>
-                <stop offset="100%" stop-color="#0b1014"/>
+              <linearGradient id="shieldBg" x1="50" y1="10" x2="50" y2="104" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#294a37"/>
+                <stop offset="48%" stop-color="#1a3024"/>
+                <stop offset="100%" stop-color="#0c0f11"/>
               </linearGradient>
-              <linearGradient id="goldTrim" x1="10" y1="6" x2="78" y2="94" gradientUnits="userSpaceOnUse">
-                <stop offset="0%" stop-color="#f3d98b"/>
-                <stop offset="50%" stop-color="#c9a23b"/>
-                <stop offset="100%" stop-color="#8c6d23"/>
+              <linearGradient id="bronzeTrim" x1="12" y1="10" x2="88" y2="104" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#f2dc9b"/>
+                <stop offset="45%" stop-color="#c9a254"/>
+                <stop offset="100%" stop-color="#7c5a22"/>
               </linearGradient>
-              <linearGradient id="blueWing" x1="20" y1="22" x2="54" y2="74" gradientUnits="userSpaceOnUse">
+              <linearGradient id="steelBlade" x1="0" y1="0" x2="100" y2="100" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#e2e8f0"/>
+                <stop offset="50%" stop-color="#94a3b8"/>
+                <stop offset="100%" stop-color="#475569"/>
+              </linearGradient>
+              <linearGradient id="blueWing" x1="22" y1="26" x2="58" y2="82" gradientUnits="userSpaceOnUse">
                 <stop offset="0%" stop-color="#38bdf8"/>
-                <stop offset="55%" stop-color="#1d6fa5"/>
-                <stop offset="100%" stop-color="#10395c"/>
+                <stop offset="50%" stop-color="#1e5f99"/>
+                <stop offset="100%" stop-color="#0f2c4c"/>
               </linearGradient>
-              <linearGradient id="whiteWing" x1="68" y1="22" x2="34" y2="74" gradientUnits="userSpaceOnUse">
-                <stop offset="0%" stop-color="#ffffff"/>
-                <stop offset="65%" stop-color="#dce6f2"/>
-                <stop offset="100%" stop-color="#94a3b8"/>
+              <linearGradient id="whiteWing" x1="78" y1="26" x2="42" y2="82" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#fffdf7"/>
+                <stop offset="60%" stop-color="#ece2cc"/>
+                <stop offset="100%" stop-color="#a89e8a"/>
               </linearGradient>
             </defs>
+            <!-- Crossed Ultrahard Steel Blades Behind Shield -->
+            <path d="M12 8L20 12L88 94L84 98L12 8Z" fill="url(#steelBlade)" opacity="0.72"/>
+            <path d="M88 8L80 12L12 94L16 98L88 8Z" fill="url(#steelBlade)" opacity="0.72"/>
             <!-- Outer Heraldic Shield -->
-            <path d="M44 4L79 14V47C79 69.5 64 85.5 44 95C24 85.5 9 69.5 9 47V14L44 4Z" fill="url(#shieldBg)" stroke="url(#goldTrim)" stroke-width="2.6"/>
-            <path d="M44 9.5L73.5 18V46.5C73.5 66 60.5 80.2 44 89C27.5 80.2 14.5 66 14.5 46.5V18L44 9.5Z" stroke="rgba(212,175,55,0.35)" stroke-width="1"/>
+            <path d="M50 8L86 19V54C86 77.5 70.5 94.5 50 105C29.5 94.5 14 77.5 14 54V19L50 8Z" fill="url(#shieldBg)" stroke="url(#bronzeTrim)" stroke-width="2.8"/>
+            <path d="M50 13.5L80.5 23V53.5C80.5 73.5 67 88.5 50 98C33 88.5 19.5 73.5 19.5 53.5V23L50 13.5Z" stroke="rgba(201,162,84,0.45)" stroke-width="1"/>
             <!-- Left Wing (Royal Blue - Rear) -->
-            <path d="M44 68C32 61 21 48 18 28C24 31 29 35 33 41C27 33 25 25 25 18C32 24 38 33 42 44C40 35 39 27 41 21C45 30 47 42 46 56L44 68Z" fill="url(#blueWing)" stroke="#0f172a" stroke-width="1.1" stroke-linejoin="round"/>
-            <path d="M43 69C33 65 24 57 20 45C25 47 31 50 37 55" stroke="#7dd3fc" stroke-width="1.2" stroke-linecap="round" opacity="0.75"/>
-            <!-- Right Wing (Pure White - Front) -->
-            <path d="M44 71C56 64 67 50 70 29C64 32 58 37 54 43C60 35 63 26 63 18C55 24 49 34 45 46C47 36 48 28 46 22C42 32 40 44 42 59L44 71Z" fill="url(#whiteWing)" stroke="#1e293b" stroke-width="1.1" stroke-linejoin="round"/>
-            <path d="M44 72C54 68 63 59 67 47C61 49 55 52 49 57" stroke="#ffffff" stroke-width="1.3" stroke-linecap="round" opacity="0.9"/>
-            <!-- Center Voxel Crest Diamond -->
-            <rect x="40.5" y="69.5" width="7" height="7" transform="rotate(45 44 73)" fill="#e8c868" stroke="#111518" stroke-width="1.2"/>
+            <path d="M50 76C37 68 25 54 22 33C28 36 34 40 38 47C32 38 30 29 30 22C37 28 43 38 47 50C45 40 44 31 46 25C50 35 53 48 52 63L50 76Z" fill="url(#blueWing)" stroke="#0b1116" stroke-width="1.2" stroke-linejoin="round"/>
+            <path d="M48 77C38 72 28 63 24 50C29 52 36 56 42 62" stroke="#7dd3fc" stroke-width="1.2" stroke-linecap="round" opacity="0.78"/>
+            <!-- Right Wing (Parchment White - Front) -->
+            <path d="M50 79C63 71 75 56 78 34C72 37 66 42 62 49C68 40 71 30 71 22C63 28 56 39 52 52C54 41 55 32 53 26C48 37 46 50 48 66L50 79Z" fill="url(#whiteWing)" stroke="#1b2228" stroke-width="1.2" stroke-linejoin="round"/>
+            <path d="M51 80C61 75 71 65 75 52C69 54 62 58 56 64" stroke="#ffffff" stroke-width="1.3" stroke-linecap="round" opacity="0.92"/>
+            <!-- Center Antique Gold Crest Diamond -->
+            <rect x="46" y="77" width="8" height="8" transform="rotate(45 50 81)" fill="#e8ca7e" stroke="#0c0f11" stroke-width="1.3"/>
           </svg>
         </div>
 
         <div class="header-text">
           <div class="badge-row">
-            <span class="badge-corp">SURVEY CORPS // ODM TACTICAL COMMAND</span>
+            <span class="badge-corp">ATTACK ON TITAN // SURVEY CORPS</span>
             <span class="badge-live"><i class="live-dot"></i>WALL MARIA SECTOR</span>
           </div>
           <h1 class="card-title">조사병단 거인 토벌 훈련</h1>
@@ -90,6 +102,17 @@
         </div>
       </div>
 
+      <!-- Crossed Ultrahard Steel Blade Divider -->
+      <div class="blade-divider" aria-hidden="true">
+        <span class="blade-line left"></span>
+        <svg class="blade-icon" viewBox="0 0 44 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M3 17L19 3L23 5L7 18L3 17Z" fill="#cbd5e1" stroke="#475569" stroke-width="0.8"/>
+          <path d="M41 17L25 3L21 5L37 18L41 17Z" fill="#cbd5e1" stroke="#475569" stroke-width="0.8"/>
+          <rect x="19.5" y="7.5" width="5" height="5" transform="rotate(45 22 10)" fill="#c9a254" stroke="#0c0f11" stroke-width="1"/>
+        </svg>
+        <span class="blade-line right"></span>
+      </div>
+
       <div id="error-banner" class="error-banner hidden">
         <span id="error-text"></span>
       </div>
@@ -97,12 +120,13 @@
       <div class="section-header">
         <span class="section-index">01</span>
         <span class="section-label">훈련 난이도 선택</span>
+        <span class="section-en">EXPEDITION TIER</span>
         <span class="section-line"></span>
       </div>
       <div class="btn-group difficulty-grid">
         <button class="choice-btn diff-card diff-easy active" data-difficulty="easy">
           <div class="diff-top">
-            <span class="rank-pill">RANK I</span>
+            <span class="rank-pill">RANK I // CADET</span>
             <span class="diff-indicator"></span>
           </div>
           <strong>초급 · 훈련병</strong>
@@ -111,7 +135,7 @@
 
         <button class="choice-btn diff-card diff-normal" data-difficulty="normal">
           <div class="diff-top">
-            <span class="rank-pill">RANK II</span>
+            <span class="rank-pill">RANK II // SCOUT</span>
             <span class="diff-indicator"></span>
           </div>
           <strong>중급 · 조사병단</strong>
@@ -120,7 +144,7 @@
 
         <button class="choice-btn diff-card diff-hard" data-difficulty="hard">
           <div class="diff-top">
-            <span class="rank-pill">RANK III</span>
+            <span class="rank-pill">RANK III // LEVI SQUAD</span>
             <span class="diff-indicator"></span>
           </div>
           <strong>고급 · 리바이반</strong>
@@ -131,6 +155,7 @@
       <div class="section-header">
         <span class="section-index">02</span>
         <span class="section-label">입력 장치 선택</span>
+        <span class="section-en">ODM CONTROL RIG</span>
         <span class="section-line"></span>
       </div>
       <div class="btn-group input-grid">
@@ -154,7 +179,7 @@
 
       <div class="sensitivity-panel">
         <div class="slider-head">
-          <span class="slider-title">🎯 웹캠 조준 감도 보정</span>
+          <span class="slider-title">🎯 웹캠 조준 감도 보정 <small class="slider-en">OPTICAL CALIBRATION</small></span>
           <strong id="sensitivity-value" class="telemetry-val">1.25x</strong>
         </div>
         <input id="sensitivity-slider" type="range" min="0.7" max="2.0" step="0.05" value="1.25" />
@@ -162,7 +187,7 @@
 
       <div class="action-row deploy-row">
         <button id="btn-start" class="primary-btn deploy-btn">
-          <span>출격 개시</span>
+          <span>심장을 바쳐라 · 출격 개시</span>
           <small>DEPLOY TO SECTOR</small>
         </button>
         <button id="btn-recalibrate" class="secondary-btn">🖐 웹캠 재보정</button>
@@ -179,8 +204,8 @@
       <div class="card-corner br"></div>
 
       <div class="badge-row">
-        <span class="badge-corp">HAND CALIBRATION</span>
-        <span class="badge-live">MEDIAPIPE HANDLANDMARKER</span>
+        <span class="badge-corp">SURVEY CORPS // HAND CALIBRATION</span>
+        <span class="badge-live">MEDIAPIPE</span>
       </div>
       <h2 id="calib-step-title" class="card-title">1/4 손 인식 확인</h2>
       <p id="calib-step-desc" class="card-sub">카메라 화면 안에 손을 보여주세요.</p>
@@ -195,20 +220,24 @@
   <div id="hud" class="hidden">
     <div class="hud-top">
       <div class="hud-cluster">
-        <div class="hud-box"><span class="k">거인 토벌</span><span id="hud-kills" class="v">0 / 8</span></div>
-        <div class="hud-box"><span class="k">점수</span><span id="hud-score" class="v">0</span></div>
+        <div class="hud-box hud-accent-crimson"><span class="k">거인 토벌</span><span id="hud-kills" class="v">0 / 8</span></div>
+        <div class="hud-box hud-accent-gold"><span class="k">점수</span><span id="hud-score" class="v">0</span></div>
         <div class="hud-box"><span class="k">콤보</span><span id="hud-combo" class="v">0x</span></div>
         <div class="hud-box"><span class="k">조준 / 실행 RT</span><span id="hud-rt" class="v">- / - ms</span></div>
         <div class="hud-box"><span class="k">정확도</span><span id="hud-acc" class="v">100%</span></div>
         <div class="hud-box"><span class="k">속도</span><span id="hud-speed" class="v">0 m/s</span></div>
         <div class="hud-box gas-wrap">
-          <span class="k">가스 잔량</span>
-          <div class="gas-bar"><div id="gas-fill"></div></div>
+          <span class="k">ODM 가스 압력</span>
+          <div class="gas-canister">
+            <div class="gas-cap left"></div>
+            <div class="gas-bar"><div id="gas-fill"></div></div>
+            <div class="gas-cap right"></div>
+          </div>
         </div>
       </div>
 
       <div class="hud-cluster" style="align-items: center;">
-        <div class="hud-box"><span class="k">남은 시간</span><span id="hud-timer" class="v">1:30</span></div>
+        <div class="hud-box hud-accent-gold"><span class="k">남은 시간</span><span id="hud-timer" class="v">1:30</span></div>
         <div class="hud-box"><span class="k">성능</span><span id="hud-fps" class="v">60 FPS</span></div>
         <div class="hud-controls">
           <button id="btn-bgm" class="hud-mini-btn">🎵 BGM</button>
@@ -247,7 +276,7 @@
 
   <!-- PAUSE OVERLAY -->
   <div id="pause-overlay" class="overlay hidden">
-    <div class="tactical-card compact-card" style="max-width: 450px; text-align: center;">
+    <div class="tactical-card compact-card" style="max-width: 460px; text-align: center;">
       <div class="card-corner tl"></div>
       <div class="card-corner tr"></div>
       <div class="card-corner bl"></div>
@@ -258,11 +287,23 @@
         <span class="badge-live">ESC</span>
       </div>
       <h2 class="card-title">작전 일시정지</h2>
+      <div class="blade-divider compact-divider" aria-hidden="true">
+        <span class="blade-line left"></span>
+        <svg class="blade-icon" viewBox="0 0 44 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M3 17L19 3L23 5L7 18L3 17Z" fill="#cbd5e1" stroke="#475569" stroke-width="0.8"/>
+          <path d="M41 17L25 3L21 5L37 18L41 17Z" fill="#cbd5e1" stroke="#475569" stroke-width="0.8"/>
+          <rect x="19.5" y="7.5" width="5" height="5" transform="rotate(45 22 10)" fill="#c9a254" stroke="#0c0f11" stroke-width="1"/>
+        </svg>
+        <span class="blade-line right"></span>
+      </div>
       <p class="card-sub pause-hint">
         PC: 좌클릭(왼손) · 우클릭(오른손) · Space(부스터) · WASD(이동) · Q/E(선회)
       </p>
       <div class="action-row">
-        <button id="btn-resume" class="primary-btn">작전 재개 (RESUME)</button>
+        <button id="btn-resume" class="primary-btn">
+          <span>작전 재개</span>
+          <small>RESUME</small>
+        </button>
       </div>
       <div class="action-row secondary-stack">
         <button id="btn-pause-recalibrate" class="secondary-btn">🖐 웹캠 재보정</button>
@@ -286,6 +327,16 @@
       </div>
       <h2 id="report-title" class="card-title">조사병단 토벌 작전 결과 리포트</h2>
 
+      <div class="blade-divider compact-divider" aria-hidden="true">
+        <span class="blade-line left"></span>
+        <svg class="blade-icon" viewBox="0 0 44 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M3 17L19 3L23 5L7 18L3 17Z" fill="#cbd5e1" stroke="#475569" stroke-width="0.8"/>
+          <path d="M41 17L25 3L21 5L37 18L41 17Z" fill="#cbd5e1" stroke="#475569" stroke-width="0.8"/>
+          <rect x="19.5" y="7.5" width="5" height="5" transform="rotate(45 22 10)" fill="#c9a254" stroke="#0c0f11" stroke-width="1"/>
+        </svg>
+        <span class="blade-line right"></span>
+      </div>
+
       <div class="report-hero">
         <div class="score-meta">
           <span class="score-label">TOTAL EVALUATION SCORE</span>
@@ -298,7 +349,10 @@
       <div id="report-details" class="detail-grid"></div>
 
       <div class="action-row">
-        <button id="btn-report-restart" class="primary-btn">동일 설정으로 재출격</button>
+        <button id="btn-report-restart" class="primary-btn">
+          <span>동일 설정으로 재출격</span>
+          <small>REDEPLOY</small>
+        </button>
         <button id="btn-report-menu" class="secondary-btn">난이도 / 장치 변경</button>
       </div>
     </div>

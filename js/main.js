@@ -177,6 +177,8 @@ class AOTGameApp {
     this.physics.resetToWallSpawn();
     this.titans.setDifficultyTier(this.difficultyTier);
     this.titans.spawnForDifficulty();
+    // Start Menu BGM 1 from 35s with fade-in (auto-retries on first menu click if browser blocks autoplay)
+    this.sound.playMenuBGM();
   }
 
   _bindUI() {
@@ -205,12 +207,8 @@ class AOTGameApp {
     this.dom.pauseRecalibrateBtn.addEventListener('click', () => this.handleRecalibrateClicked(true));
     this.dom.calibSkipBtn.addEventListener('click', () => this._finishCalibration());
 
-    this.sound.onBgmChange = (label) => {
-      this.dom.bgmBtn.textContent = label;
-    };
-
     this.dom.bgmBtn.addEventListener('click', () => {
-      this.dom.bgmBtn.textContent = this.sound.cycleBGM();
+      this.dom.bgmBtn.textContent = this.sound.toggleBGM();
     });
 
     this.dom.assistBtn.addEventListener('click', () => {
@@ -262,6 +260,9 @@ class AOTGameApp {
   async handleStartClicked() {
     this._hideError();
     this.sound.init();
+    // Switch synchronously to Battle BGM 2 (loop) inside the user click gesture
+    this.sound.playBattleBGM();
+    this.dom.bgmBtn.textContent = this.sound.getBgmLabel();
 
     if (this._isWebcamMode()) {
       this.dom.startBtn.disabled = true;
@@ -432,7 +433,7 @@ class AOTGameApp {
 
     this.physics.resetToWallSpawn();
     this.titans.spawnForDifficulty();
-    this.sound.startBGM();
+    this.sound.playBattleBGM();
     this.dom.bgmBtn.textContent = this.sound.getBgmLabel();
 
     const preset = this.titans.getPreset();
@@ -462,7 +463,7 @@ class AOTGameApp {
     this.state = 'menu';
     this.input.setActive(false);
     this.sound.setGasLoop(false);
-    this.sound.stopBGM();
+    this.sound.playMenuBGM();
     this.dom.hud.classList.add('hidden');
     this.dom.pauseOverlay.classList.add('hidden');
     this.dom.reportOverlay.classList.add('hidden');

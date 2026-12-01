@@ -306,76 +306,162 @@ export class SoundEngine {
     noise.start(t);
   }
 
-  // ---- 2-Track BGM Playlist (./audio/bgm1.mp3 & ./audio/bgm2.mp3) ----
+  // ---- Dual-Context BGM System ----
+  // Menu BGM: ./audio/bgm1.mp3 starting at 35s with smooth 2.5s fade-in (loops)
+  // Battle BGM: ./audio/bgm2.mp3 looping continuously throughout gameplay
 
-  _initBGMTracks() {
-    if (this.bgmTracks) return;
-    this.bgmTracks = ['./audio/bgm1.mp3', './audio/bgm2.mp3'];
-    this.bgmIndex = 0; // 0 = Track 1, 1 = Track 2
+  _initBGM() {
+    if (this.bgmAudio) return;
     this.bgmMuted = false;
+    this.bgmContext = 'none'; // 'menu' | 'battle'
+    this._fadeInterval = null;
+
+    this.bgmAudio = new Audio();
+    this.bgmAudio.preload = 'auto';
+    this.bgmAudio.loop = true;
+    this.bgmAudio.volume = 0;
   }
 
-  startBGM(trackIndex = null) {
-    this._initBGMTracks();
-    if (trackIndex !== null) this.bgmIndex = trackIndex % this.bgmTracks.length;
+  _clearFade() {
+    if (this._fadeInterval) {
+      clearInterval(this._fadeInterval);
+      this._fadeInterval = null;
+    }
+  }
+
+  _fadeIn(targetVol = 0.52, durationMs = 2500) {
+    this._clearFade();
+    if (!this.bgmAudio) return;
+    const steps = 25;
+    const stepTime = durationMs / steps;
+    let currentStep = 0;
+    this.bgmAudio.volume = 0;
+    this._fadeInterval = setInterval(() => {
+      currentStep++;
+      if (!this.bgmAudio || this.bgmMuted || this.bgmAudio.paused) {
+        this._clearFade();
+        return;
+      }
+      this.bgmAudio.volume = Math.min(targetVol, (currentStep / steps) * targetVol);
+      if (currentStep >= steps) this._clearFade();
+    }, stepTime);
+  }
+
+  /**
+   * Play Track 1 (bgm1.mp3) from 35 seconds with smooth fade-in on Main Menu
+   */
+  playMenuBGM() {
+    this._initBGM();
+    this.bgmContext = 'menu';
     if (this.bgmMuted) return;
 
-    const src = this.bgmTracks[this.bgmIndex];
-    if (this.bgmAudio && this.bgmAudio._trackSrc === src) {
-      this.bgmAudio.play().catch(() => {});
-      return;
-    }
+    const src = './audio/bgm1.mp3';
+    const audio = this.bgmAudio;
 
-    if (this.bgmAudio) {
-      this.bgmAudio.pause();
-      this.bgmAudio = null;
-    }
-
-    const audio = new Audio(src);
-    audio._trackSrc = src;
-    audio.volume = 0.48;
-    audio.addEventListener('ended', () => {
-      if (!this.bgmMuted) {
-        this.bgmIndex = (this.bgmIndex + 1) % this.bgmTracks.length;
-        this.bgmAudio = null;
-        this.startBGM(this.bgmIndex);
-        if (this.onBgmChange) this.onBgmChange(this.getBgmLabel());
+    const startAt35AndFade = () => {
+      try {
+        if (audio.duration && audio.duration > 36) {
+          audio.currentTime = 35;
+        } else {
+          audio.currentTime = 35;
+        }
+      } catch (e) {
+        // Seek will apply once metadata loads
       }
-    });
-    audio.addEventListener('error', () => {
-      this.bgmAudio = null;
-    }, { once: true });
+      audio.loop = true;
+      const p = audio.play();
+      if (p && typeof p.then === 'function') {
+        p.then(() => {
+          this._fadeIn(0.52, 2500);
+        }).catch(() => {
+          // Browser blocked autoplay prior to first user gesture -> retry on first click/key on menu
+          const retry = () => {
+            if (!this.bgmMuted && this.bgmContext === 'menu') {
+              this.playMenuBGM();
+            }
+          };
+          window.addEventListener('pointerdown', retry, { once: true });
+          window.addEventListener('keydown', retry, { once: true });
+        });
+      }
+    };
 
-    this.bgmAudio = audio;
-    audio.play().catch(() => {});
+    if (audio._trackSrc !== src) {
+      this._clearFade();
+      audio.pause();
+      audio._trackSrc = src;
+      audio.src = src;
+      audio.volume = 0;
+      const onMeta = () => {
+        audio.removeEventListener('loadedmetadata', onMeta);
+        if (this.bgmContext === 'menu' && !this.bgmMuted) {
+          startAt35AndFade();
+        }
+      };
+      audio.addEventListener('loadedmetadata', onMeta);
+      audio.load();
+      // Also attempt immediate start in case metadata is cached
+      if (audio.readyState >= 1) startAt35AndFade();
+    } else if (audio.paused) {
+      startAt35AndFade();
+    }
+  }
+
+  /**
+   * Play Track 2 (bgm2.mp3) continuously looped during gameplay
+   */
+  playBattleBGM() {
+    this._initBGM();
+    this.bgmContext = 'battle';
+    if (this.bgmMuted) return;
+
+    const src = './audio/bgm2.mp3';
+    const audio = this.bgmAudio;
+    this._clearFade();
+
+    if (audio._trackSrc !== src) {
+      audio.pause();
+      audio._trackSrc = src;
+      audio.src = src;
+      audio.currentTime = 0;
+    }
+
+    audio.loop = true;
+    audio.volume = 0.52;
+    const p = audio.play();
+    if (p && typeof p.catch === 'function') {
+      p.catch(() => {
+        const retry = () => {
+          if (!this.bgmMuted && this.bgmContext === 'battle' && audio.paused) {
+            audio.play().catch(() => {});
+          }
+        };
+        window.addEventListener('pointerdown', retry, { once: true });
+        window.addEventListener('keydown', retry, { once: true });
+      });
+    }
   }
 
   stopBGM() {
-    if (this.bgmAudio) {
-      this.bgmAudio.pause();
-    }
+    this._clearFade();
+    if (this.bgmAudio) this.bgmAudio.pause();
   }
 
-  /** Cycle: Track 1 -> Track 2 -> OFF -> Track 1 */
-  cycleBGM() {
-    this._initBGMTracks();
+  toggleBGM() {
+    this._initBGM();
+    this.bgmMuted = !this.bgmMuted;
     if (this.bgmMuted) {
-      this.bgmMuted = false;
-      this.bgmIndex = 0;
-      this.startBGM(0);
-    } else if (this.bgmIndex === 0) {
-      this.bgmIndex = 1;
-      this.startBGM(1);
-    } else {
-      this.bgmMuted = true;
       this.stopBGM();
+    } else if (this.bgmContext === 'menu') {
+      this.playMenuBGM();
+    } else {
+      this.playBattleBGM();
     }
     return this.getBgmLabel();
   }
 
   getBgmLabel() {
-    this._initBGMTracks();
-    if (this.bgmMuted) return '🎵 BGM OFF';
-    return `🎵 BGM ${this.bgmIndex + 1}`;
+    this._initBGM();
+    return this.bgmMuted ? '🎵 BGM OFF' : '🎵 BGM ON';
   }
 }
