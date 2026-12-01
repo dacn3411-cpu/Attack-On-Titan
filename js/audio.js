@@ -8,6 +8,41 @@ export class SoundEngine {
     this.muted = false;
     this.gasGain = null;
     this.gasActive = false;
+
+    // Optional real MP3 SFX slots (e.g. ElevenLabs SFX placed in ./audio/sfx/)
+    this.customSfx = {};
+    this.customSfxReady = {};
+    this._preloadCustomSfx();
+  }
+
+  _preloadCustomSfx() {
+    const files = {
+      wire: './audio/sfx/wire.mp3',
+      slash: './audio/sfx/slash.mp3',
+      gas: './audio/sfx/gas.mp3',
+      devour: './audio/sfx/devour.mp3',
+    };
+    for (const [key, url] of Object.entries(files)) {
+      const a = new Audio();
+      a.preload = 'auto';
+      a.addEventListener('canplaythrough', () => {
+        this.customSfxReady[key] = true;
+      }, { once: true });
+      a.src = url;
+      this.customSfx[key] = a;
+    }
+  }
+
+  _playCustomSfx(key, volume = 0.72) {
+    if (this.muted || !this.customSfxReady[key]) return false;
+    try {
+      const clone = this.customSfx[key].cloneNode();
+      clone.volume = volume;
+      clone.play().catch(() => {});
+      return true;
+    } catch (e) {
+      return false;
+    }
   }
 
   init() {
@@ -41,6 +76,7 @@ export class SoundEngine {
 
   /** Realistic mechanical ODM pneumatic anchor launch + steel cable zip + metal clank */
   playWireShoot(side = 'left') {
+    if (this._playCustomSfx('wire', 0.65)) return;
     if (!this._canPlay()) return;
     const t = this.ctx.currentTime;
     const sr = this.ctx.sampleRate;
@@ -149,6 +185,7 @@ export class SoundEngine {
 
   /** Pressurized ODM gas burst */
   playGasBurst() {
+    if (this._playCustomSfx('gas', 0.65)) return;
     if (!this._canPlay()) return;
     const t = this.ctx.currentTime;
     const bufferSize = Math.floor(this.ctx.sampleRate * 0.28);
@@ -213,6 +250,7 @@ export class SoundEngine {
 
   /** Visceral ultrahard steel twin-blade X-slash + heavy impact boom + Titan steam hiss */
   playBladeSlash(isKill = true) {
+    if (this._playCustomSfx('slash', isKill ? 0.8 : 0.55)) return;
     if (!this._canPlay()) return;
     const t = this.ctx.currentTime;
     const sr = this.ctx.sampleRate;

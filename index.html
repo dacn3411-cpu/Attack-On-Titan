@@ -317,7 +317,7 @@
     </div>
   </div>
 
-  <!-- SESSION HISTORY OVERLAY (역대 훈련 기록) -->
+  <!-- SESSION HISTORY OVERLAY (역대 훈련 기록 · 상세 VMI 임상 평가) -->
   <div id="history-overlay" class="overlay hidden">
     <div class="tactical-card history-card">
       <div class="card-corner tl"></div>
@@ -325,13 +325,17 @@
       <div class="card-corner bl"></div>
       <div class="card-corner br"></div>
       <div class="badge-row">
-        <span class="badge-corp">SURVEY CORPS // LONGITUDINAL VMI LOG</span>
-        <span class="badge-live">SESSION HISTORY</span>
+        <span class="badge-corp">SURVEY CORPS // LONGITUDINAL VMI ASSESSMENT</span>
+        <span class="badge-live">OT CLINICAL LOG</span>
       </div>
-      <h2 class="card-title">역대 훈련 기록 · 회기별 추이</h2>
+      <h2 class="card-title">역대 훈련 기록 · 눈-손 협응 상세 평가</h2>
 
       <div id="history-summary" class="history-summary"></div>
-      <div id="history-list" class="history-list"></div>
+
+      <div class="history-workspace">
+        <div id="history-list" class="history-list"></div>
+        <div id="history-detail" class="history-detail"></div>
+      </div>
 
       <div class="action-row">
         <button id="btn-history-csv" class="secondary-btn">📥 CSV 내보내기</button>
@@ -341,6 +345,6 @@
     </div>
   </div>
 
-  <script type="module" src="./js/main.js?v=16"></script>
+  <script type="module" src="./js/main.js?v=17"></script>
 </body>
 </html>

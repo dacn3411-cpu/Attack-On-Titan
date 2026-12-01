@@ -116,6 +116,7 @@ class AOTGameApp {
       historyOverlay: document.getElementById('history-overlay'),
       historySummary: document.getElementById('history-summary'),
       historyList: document.getElementById('history-list'),
+      historyDetail: document.getElementById('history-detail'),
       historyCsvBtn: document.getElementById('btn-history-csv'),
       historyClearBtn: document.getElementById('btn-history-clear'),
       historyCloseBtn: document.getElementById('btn-history-close'),
@@ -634,17 +635,108 @@ class AOTGameApp {
     list.unshift({
       date: dateStr,
       tier: this.titans.getPreset().label,
+      inputMode: this.inputMode,
       score: report.totalScore,
-      grade: report.grade.split(' ')[0],
+      grade: report.grade,
+      devoured: Boolean(report.devoured),
       kills: report.details.napeKills,
-      wireRate: `${report.details.wireRate}%`,
+      wireRate: report.details.wireRate,
+      wireTotal: report.details.wireTotal,
       aimRT: report.details.avgAimRT || 0,
       motorRT: report.details.avgMotorRT || 0,
+      eyeStuns: report.details.eyeStuns || 0,
+      escapes: report.details.escapes || 0,
+      maxCombo: report.details.maxCombo || 0,
+      breakdown: report.breakdown,
     });
 
     try {
       localStorage.setItem('aot_vmi_history_v1', JSON.stringify(list.slice(0, 30)));
     } catch (e) {}
+  }
+
+  _buildOTClinicalNotes(r) {
+    const notes = [];
+    const wr = typeof r.wireRate === 'number' ? r.wireRate : parseInt(String(r.wireRate), 10) || 0;
+
+    // 1. Spatial Aiming Accuracy
+    if (wr >= 85) {
+      notes.push(`<li><strong>시지각-공간 조준 정확도 (우수)</strong>: 와이어 명중률 ${wr}%로 시각 표적 위치와 상지 조준 지점의 일치도가 매우 높습니다.</li>`);
+    } else if (wr >= 65) {
+      notes.push(`<li><strong>시지각-공간 조준 정확도 (양호)</strong>: 명중률 ${wr}%로 기본 조준은 안정적이나, 이동 중 헛발사를 줄이는 정밀 도달 연습이 도움이 됩니다.</li>`);
+    } else {
+      notes.push(`<li><strong>시지각-공간 조준 정확도 (집중 훈련)</strong>: 명중률 ${wr}%로 조준점-표적 일치에 어려움이 관찰됩니다. 감도 조절 및 초급 단계 반복을 권장합니다.</li>`);
+    }
+
+    // 2. 2-Stage RT Differentiation (Visual Switching vs Motor Initiation)
+    if (r.aimRT > 0 || r.motorRT > 0) {
+      if (r.aimRT <= 1300 && r.motorRT <= 950) {
+        notes.push(`<li><strong>2단계 반응속도 (빠름)</strong>: 타겟 전환 탐색(${r.aimRT}ms)과 운동 개시(${r.motorRT}ms) 모두 민첩해 지각-행동 결합이 원활합니다.</li>`);
+      } else if (r.aimRT > 1600 && r.motorRT <= 950) {
+        notes.push(`<li><strong>시각 탐색 지연 패턴</strong>: 손 동작 개시(${r.motorRT}ms)는 빠르나 다음 표적 탐색(${r.aimRT}ms)이 상대적으로 길어, 시각적 주사(Visual Scanning) 훈련이 효과적입니다.</li>`);
+      } else if (r.motorRT > 1100) {
+        notes.push(`<li><strong>운동 개시 지연 패턴</strong>: 표적 포착 후 주먹 쥐기 실행(${r.motorRT}ms)까지 시간이 걸려, 즉각적인 수지 굴곡 개시 및 타이밍 훈련을 권장합니다.</li>`);
+      } else {
+        notes.push(`<li><strong>2단계 반응속도 (보통)</strong>: 탐색 ${r.aimRT || '-'}ms / 실행 ${r.motorRT || '-'}ms로 안정적인 수준이며 회기 반복 시 단축이 기대됩니다.</li>`);
+      }
+    }
+
+    // 3. Motor Control & Next-Session OT Recommendation
+    if (r.devoured) {
+      notes.push(`<li><strong>위기 대응 · 처방</strong>: 거인 근접 시 회피 반응이 지연되어 포식되었습니다. 한 단계 낮은 난이도에서 즉각적 와이어/부스터 탈출 연습을 권장합니다.</li>`);
+    } else if (r.score >= 90) {
+      notes.push(`<li><strong>다음 회기 권장 처방</strong>: 최상위(S) 수행을 달성했습니다. 상위 난이도 승급, <strong>비행 보조 OFF</strong>, 또는 <strong>양손 협응 모드</strong>로의 활동 등급화(Grading)를 권장합니다.</li>`);
+    } else if (r.score >= 75) {
+      notes.push(`<li><strong>다음 회기 권장 처방</strong>: 우수한 협응 수준입니다. 동일 난이도에서 1~2회기 더 안정화한 뒤 상위 난이도 도전을 권장합니다.</li>`);
+    } else {
+      notes.push(`<li><strong>다음 회기 권장 처방</strong>: 팔꿈치를 책상에 지지한 한손 모드(초급)로 정확도 80% 이상을 먼저 확보한 뒤 단계적으로 속도를 높이는 것이 좋습니다.</li>`);
+    }
+
+    return notes.join('');
+  }
+
+  _renderHistoryDetail(list, idx) {
+    const r = list[idx];
+    if (!r) return;
+    const sessionNum = list.length - idx;
+    const modeLabel =
+      r.inputMode === 'webcam1' ? '웹캠 한손' :
+      r.inputMode === 'webcam' ? '웹캠 양손' :
+      r.inputMode === 'tablet' ? '태블릿 터치' : 'PC 마우스';
+
+    const barsHtml = r.breakdown
+      ? Object.values(r.breakdown).map((item) => {
+          const pct = Math.round((item.score / item.max) * 100);
+          return `
+            <div class="score-row">
+              <div class="score-row-head">
+                <span>${item.label}</span>
+                <strong>${item.score} / ${item.max}점</strong>
+              </div>
+              <div class="score-bar-track"><div class="score-bar-fill" style="width:${pct}%"></div></div>
+            </div>
+          `;
+        }).join('')
+      : `<div style="font-size:12px;color:#94a3b8;margin-bottom:8px;">(이전 버전 기록 — 세부 막대 없음)</div>`;
+
+    this.dom.historyDetail.innerHTML = `
+      <div class="ot-detail-head">
+        <div>
+          <h3>#${sessionNum}회기 · ${r.tier} (${modeLabel})</h3>
+          <span style="font-size:11px;color:#a89f8d;">${r.date} · 토벌 ${r.kills} · 명중률 ${typeof r.wireRate === 'number' ? r.wireRate + '%' : r.wireRate}</span>
+        </div>
+        <div class="ot-detail-score">${r.score}점 <small style="font-size:12px;color:#d9f99d;">${r.grade.split(' ')[0]}</small></div>
+      </div>
+
+      ${barsHtml}
+
+      <div class="ot-clinical-box">
+        <h4>🩺 작업치료 눈-손 협응(VMI) 상세 임상 소견</h4>
+        <ul class="ot-clinical-list">
+          ${this._buildOTClinicalNotes(r)}
+        </ul>
+      </div>
+    `;
   }
 
   openHistoryModal() {
@@ -653,12 +745,13 @@ class AOTGameApp {
 
     if (list.length === 0) {
       this.dom.historySummary.innerHTML = `
-        <div class="hist-stat"><span>총 회기</span><strong>0회</strong></div>
+        <div class="hist-stat"><span>총 훈련 회기</span><strong>0회</strong></div>
         <div class="hist-stat"><span>최고 점수</span><strong>-</strong></div>
         <div class="hist-stat"><span>평균 점수</span><strong>-</strong></div>
         <div class="hist-stat"><span>직전 대비</span><strong>-</strong></div>
       `;
-      this.dom.historyList.innerHTML = `<div class="history-empty">아직 저장된 훈련 기록이 없습니다. 한 판을 완료하면 자동으로 회기별 기록이 쌓입니다!</div>`;
+      this.dom.historyList.innerHTML = `<div class="history-empty">저장된 기록 없음</div>`;
+      this.dom.historyDetail.innerHTML = `<div class="history-empty">한 판을 완료하면 회기별 눈-손 협응 상세 평가 리포트가 자동으로 누적됩니다.</div>`;
       return;
     }
 
@@ -675,28 +768,27 @@ class AOTGameApp {
       <div class="hist-stat"><span>직전 회기 대비</span><strong>${deltaStr}</strong></div>
     `;
 
-    const rows = list.map((r, i) => `
-      <tr>
-        <td>#${list.length - i}</td>
-        <td>${r.date}</td>
-        <td>${r.tier}</td>
-        <td><strong>${r.score}점 (${r.grade})</strong></td>
-        <td>${r.kills}</td>
-        <td>${r.wireRate}</td>
-        <td>${r.aimRT || '-'} / ${r.motorRT || '-'} ms</td>
-      </tr>
+    this.dom.historyList.innerHTML = list.map((r, i) => `
+      <button type="button" class="hist-item ${i === 0 ? 'active' : ''}" data-hist-idx="${i}">
+        <div class="hist-item-top">
+          <span class="hist-score-pill">#${list.length - i}회기 · ${r.score}점 (${r.grade.split(' ')[0]})</span>
+        </div>
+        <div class="hist-meta">
+          <span>${r.tier}</span>
+          <span>${r.date}</span>
+        </div>
+      </button>
     `).join('');
 
-    this.dom.historyList.innerHTML = `
-      <table class="history-table">
-        <thead>
-          <tr>
-            <th>회기</th><th>일시</th><th>난이도</th><th>점수/등급</th><th>토벌</th><th>명중률</th><th>조준/실행 RT</th>
-          </tr>
-        </thead>
-        <tbody>${rows}</tbody>
-      </table>
-    `;
+    this._renderHistoryDetail(list, 0);
+
+    this.dom.historyList.querySelectorAll('.hist-item').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.dom.historyList.querySelectorAll('.hist-item').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        this._renderHistoryDetail(list, Number(btn.dataset.histIdx));
+      });
+    });
   }
 
   _exportHistoryCSV() {
