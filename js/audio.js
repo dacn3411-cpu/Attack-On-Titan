@@ -306,89 +306,76 @@ export class SoundEngine {
     noise.start(t);
   }
 
-  // ---- BGM System (supports custom ./audio/bgm.mp3 + procedural battle fallback) ----
+  // ---- 2-Track BGM Playlist (./audio/bgm1.mp3 & ./audio/bgm2.mp3) ----
 
-  startBGM() {
+  _initBGMTracks() {
+    if (this.bgmTracks) return;
+    this.bgmTracks = ['./audio/bgm1.mp3', './audio/bgm2.mp3'];
+    this.bgmIndex = 0; // 0 = Track 1, 1 = Track 2
+    this.bgmMuted = false;
+  }
+
+  startBGM(trackIndex = null) {
+    this._initBGMTracks();
+    if (trackIndex !== null) this.bgmIndex = trackIndex % this.bgmTracks.length;
     if (this.bgmMuted) return;
-    if (this.bgmAudio) {
+
+    const src = this.bgmTracks[this.bgmIndex];
+    if (this.bgmAudio && this.bgmAudio._trackSrc === src) {
       this.bgmAudio.play().catch(() => {});
       return;
     }
-    const audio = new Audio('./audio/bgm.mp3');
-    audio.loop = true;
-    audio.volume = 0.45;
-    audio.addEventListener('canplaythrough', () => {
-      if (!this.bgmMuted && this.bgmAudio === audio) {
-        this._stopSynthBGM();
-        audio.play().catch(() => {});
+
+    if (this.bgmAudio) {
+      this.bgmAudio.pause();
+      this.bgmAudio = null;
+    }
+
+    const audio = new Audio(src);
+    audio._trackSrc = src;
+    audio.volume = 0.48;
+    audio.addEventListener('ended', () => {
+      if (!this.bgmMuted) {
+        this.bgmIndex = (this.bgmIndex + 1) % this.bgmTracks.length;
+        this.bgmAudio = null;
+        this.startBGM(this.bgmIndex);
+        if (this.onBgmChange) this.onBgmChange(this.getBgmLabel());
       }
-    }, { once: true });
+    });
     audio.addEventListener('error', () => {
       this.bgmAudio = null;
-      if (!this.bgmMuted) this._startSynthBGM();
     }, { once: true });
+
     this.bgmAudio = audio;
-    audio.load();
+    audio.play().catch(() => {});
   }
 
   stopBGM() {
-    if (this.bgmAudio) this.bgmAudio.pause();
-    this._stopSynthBGM();
-  }
-
-  toggleBGM() {
-    this.bgmMuted = !this.bgmMuted;
-    if (this.bgmMuted) this.stopBGM();
-    else this.startBGM();
-    return !this.bgmMuted;
-  }
-
-  _startSynthBGM() {
-    if (this._bgmTimer || this.bgmMuted) return;
-    this.init();
-    const notes = [146.83, 146.83, 174.61, 164.81, 130.81, 146.83, 196.0, 174.61];
-    let step = 0;
-    this._bgmTimer = setInterval(() => {
-      if (this.muted || this.bgmMuted || !this.ctx || this.ctx.state !== 'running') return;
-      const t = this.ctx.currentTime;
-      const freq = notes[step % notes.length];
-
-      const osc = this.ctx.createOscillator();
-      const filter = this.ctx.createBiquadFilter();
-      const gain = this.ctx.createGain();
-      osc.type = 'sawtooth';
-      osc.frequency.setValueAtTime(freq, t);
-      filter.type = 'lowpass';
-      filter.frequency.setValueAtTime(520, t);
-      gain.gain.setValueAtTime(0.055, t);
-      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
-      osc.connect(filter);
-      filter.connect(gain);
-      gain.connect(this.ctx.destination);
-      osc.start(t);
-      osc.stop(t + 0.25);
-
-      if (step % 2 === 0) {
-        const kick = this.ctx.createOscillator();
-        const kGain = this.ctx.createGain();
-        kick.type = 'sine';
-        kick.frequency.setValueAtTime(95, t);
-        kick.frequency.exponentialRampToValueAtTime(36, t + 0.14);
-        kGain.gain.setValueAtTime(0.09, t);
-        kGain.gain.exponentialRampToValueAtTime(0.001, t + 0.15);
-        kick.connect(kGain);
-        kGain.connect(this.ctx.destination);
-        kick.start(t);
-        kick.stop(t + 0.16);
-      }
-      step++;
-    }, 260);
-  }
-
-  _stopSynthBGM() {
-    if (this._bgmTimer) {
-      clearInterval(this._bgmTimer);
-      this._bgmTimer = null;
+    if (this.bgmAudio) {
+      this.bgmAudio.pause();
     }
+  }
+
+  /** Cycle: Track 1 -> Track 2 -> OFF -> Track 1 */
+  cycleBGM() {
+    this._initBGMTracks();
+    if (this.bgmMuted) {
+      this.bgmMuted = false;
+      this.bgmIndex = 0;
+      this.startBGM(0);
+    } else if (this.bgmIndex === 0) {
+      this.bgmIndex = 1;
+      this.startBGM(1);
+    } else {
+      this.bgmMuted = true;
+      this.stopBGM();
+    }
+    return this.getBgmLabel();
+  }
+
+  getBgmLabel() {
+    this._initBGMTracks();
+    if (this.bgmMuted) return '🎵 BGM OFF';
+    return `🎵 BGM ${this.bgmIndex + 1}`;
   }
 }

@@ -205,9 +205,12 @@ class AOTGameApp {
     this.dom.pauseRecalibrateBtn.addEventListener('click', () => this.handleRecalibrateClicked(true));
     this.dom.calibSkipBtn.addEventListener('click', () => this._finishCalibration());
 
+    this.sound.onBgmChange = (label) => {
+      this.dom.bgmBtn.textContent = label;
+    };
+
     this.dom.bgmBtn.addEventListener('click', () => {
-      const on = this.sound.toggleBGM();
-      this.dom.bgmBtn.textContent = on ? '🎵 BGM ON' : '🎵 BGM OFF';
+      this.dom.bgmBtn.textContent = this.sound.cycleBGM();
     });
 
     this.dom.assistBtn.addEventListener('click', () => {
@@ -430,6 +433,7 @@ class AOTGameApp {
     this.physics.resetToWallSpawn();
     this.titans.spawnForDifficulty();
     this.sound.startBGM();
+    this.dom.bgmBtn.textContent = this.sound.getBgmLabel();
 
     const preset = this.titans.getPreset();
     const intro = this.difficultyTier === 'hard'
