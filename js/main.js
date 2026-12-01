@@ -567,6 +567,7 @@ class AOTGameApp {
         this.sound.playTargetHit(this.vmi.metrics.combo);
         this.world.emitParticles(rayHit.point, 14, side === 'left' ? 0x38bdf8 : 0xf97316, 12, 0.5, 1.0);
         this._showFeedback(res.message, 'success', 1.3);
+        this.physics.launchUpward(20);
       }
     }
 
@@ -651,6 +652,7 @@ class AOTGameApp {
       for (const ev of titanEvents) {
         if (ev.type === 'nape_kill') {
           this.physics.triggerSlash(0.55);
+          this.physics.launchUpward(28);
           this.sound.playBladeSlash(true);
           this.vmi.recordTitanHit('nape');
           this._showFeedback("CRITICAL HIT! TITAN'S NAPE DESTROYED!", 'critical', 2.4);
@@ -661,6 +663,7 @@ class AOTGameApp {
           }
         } else if (ev.type === 'eye_stun') {
           this.physics.triggerSlash(0.3);
+          this.physics.launchUpward(24);
           this.sound.playBladeSlash(false);
           this.vmi.recordTitanHit('eye');
           this._showFeedback("CRITICAL HIT! TITAN'S EYE DAMAGED! STUNNED FOR 5 SECONDS!", 'stun', 2.4);

@@ -169,7 +169,23 @@ export class ODMPhysics {
     w.retractProgress = 1.0;
     w.retractEnd.copy(w.anchor);
     w.attachedTitan = null;
-    if (!silent) this.sound.playWireRelease();
+
+    // Slingshot upward vault after wire movement so player soars high into the air
+    if (!silent) {
+      this.launchUpward(22);
+      this.sound.playWireRelease();
+    }
+  }
+
+  /**
+   * Launch player high into the air (used on wire release, target hit, and titan slash)
+   */
+  launchUpward(minUpVel = 22) {
+    this.velocity.y = Math.max(this.velocity.y + minUpVel * 0.55, minUpVel);
+    // Emit upward gas burst particles beneath player
+    const burstPos = this.position.clone();
+    burstPos.y -= 1.2;
+    this.world.emitParticles(burstPos, 10, 0xeef6ff, 11, 0.45, 1.15);
   }
 
   getSpeed() {
@@ -280,8 +296,8 @@ export class ODMPhysics {
     if (wantsBoost) {
       const camFwd = this.getForwardVector();
       this.velocity.addScaledVector(camFwd, this.boostAccel * dt);
-      // Upward lift during boost to easily climb and stay airborne
-      this.velocity.y += 14.5 * dt;
+      // Strong upward lift during boost to soar high into the air
+      this.velocity.y += 22.0 * dt;
       this.gas = Math.max(0, this.gas - 15.0 * dt);
 
       // Emit white gas burst particles behind player
