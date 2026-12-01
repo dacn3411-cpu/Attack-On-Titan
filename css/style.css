@@ -1447,3 +1447,82 @@ html, body {
     display: none;
   }
 }
+
+/* ==========================================================================
+   Enhanced Attack on Titan (進撃の巨人) Menu Crest & Dramatic Poster Styling
+   ========================================================================== */
+.command-card {
+  position: relative;
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(185, 28, 28, 0.22) 0%, transparent 55%),
+    radial-gradient(ellipse at 50% 100%, rgba(26, 48, 36, 0.55) 0%, transparent 65%),
+    linear-gradient(180deg, rgba(16, 20, 18, 0.94) 0%, rgba(11, 14, 15, 0.97) 100%);
+  border: 1.5px solid rgba(201, 162, 84, 0.55);
+  box-shadow:
+    0 24px 70px rgba(0, 0, 0, 0.85),
+    0 0 40px rgba(185, 28, 28, 0.16),
+    inset 0 0 0 1px rgba(236, 226, 204, 0.08);
+}
+
+/* Giant faint Survey Corps Wings of Freedom watermark behind menu */
+.command-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: url('../assets/survey_corps_crest.png') no-repeat right -26px bottom -22px / 250px auto;
+  opacity: 0.065;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.command-card > * {
+  position: relative;
+  z-index: 1;
+}
+
+.wings-emblem-img {
+  width: 82px;
+  height: auto;
+  display: block;
+  filter:
+    drop-shadow(0 6px 16px rgba(0, 0, 0, 0.85))
+    drop-shadow(0 0 12px rgba(201, 162, 84, 0.35));
+  transition: transform 0.25s ease;
+}
+
+.wings-emblem-img:hover {
+  transform: scale(1.06);
+}
+
+.aot-hero-title {
+  background: linear-gradient(180deg, #fffaf0 0%, #e8d5a8 52%, #b88b3d 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.9));
+  letter-spacing: 0.5px;
+}
+
+.aot-motto {
+  font-family: 'Cinzel', 'Noto Serif KR', serif;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 1.8px;
+  color: #dc2626;
+  text-shadow: 0 1px 6px rgba(185, 28, 28, 0.55);
+  margin: 2px 0 8px;
+}
+
+#btn-start {
+  background: linear-gradient(180deg, #991b1b 0%, #6b1111 100%);
+  border: 1.5px solid #c9a254;
+  color: #fff8e7;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.8);
+  box-shadow: 0 6px 22px rgba(153, 27, 27, 0.45), inset 0 1px 0 rgba(255, 232, 180, 0.35);
+}
+
+#btn-start:hover:not(:disabled) {
+  background: linear-gradient(180deg, #b91c1c 0%, #7f1d1d 100%);
+  border-color: #f3d68b;
+  box-shadow: 0 8px 28px rgba(185, 28, 28, 0.65), inset 0 1px 0 rgba(255, 245, 210, 0.5);
+}
