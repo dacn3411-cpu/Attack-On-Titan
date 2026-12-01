@@ -4,7 +4,7 @@ import { WalledCityWorld } from './world.js?v=22';
 import { TitanManager } from './titans.js?v=25';
 import { ODMPhysics } from './physics.js?v=24';
 import { VMISystem } from './vmi.js?v=15';
-import { HandTracker } from './handTracker.js?v=25';
+import { HandTracker } from './handTracker.js?v=26';
 import { InputController } from './input.js';
 
 /**
@@ -71,6 +71,7 @@ class AOTGameApp {
       calibTitle: document.getElementById('calib-step-title'),
       calibDesc: document.getElementById('calib-step-desc'),
       calibBar: document.getElementById('calib-progress-bar'),
+      calibCaptureBtn: document.getElementById('btn-calib-capture'),
       calibSkipBtn: document.getElementById('btn-calib-skip'),
       // HUD Top
       hud: document.getElementById('hud'),
@@ -220,6 +221,7 @@ class AOTGameApp {
     this.dom.startBtn.addEventListener('click', () => this.handleStartClicked());
     this.dom.recalibrateBtn.addEventListener('click', () => this.handleRecalibrateClicked(false));
     this.dom.pauseRecalibrateBtn.addEventListener('click', () => this.handleRecalibrateClicked(true));
+    this.dom.calibCaptureBtn.addEventListener('click', () => this._handleManualCalibCapture());
     this.dom.calibSkipBtn.addEventListener('click', () => this._finishCalibration());
 
     const handleBgmToggle = () => {
@@ -389,6 +391,67 @@ class AOTGameApp {
     const [title, desc] = steps[this.calibStep] || steps[1];
     this.dom.calibTitle.textContent = title;
     this.dom.calibDesc.textContent = desc;
+    if (this.dom.calibCaptureBtn) {
+      const btnLabels = {
+        1: '✋ 현재 손 인식 확인 → 다음 단계',
+        2: '✋ 지금 펼친 상태를 기준으로 저장 (다음 단계)',
+        3: '✊ 지금 쥔 상태를 기준으로 저장 (다음 단계)',
+        4: '✅ 현재 움직임 범위로 보정 완료',
+      };
+      this.dom.calibCaptureBtn.textContent = btnLabels[this.calibStep] || btnLabels[1];
+    }
+  }
+
+  _handleManualCalibCapture() {
+    if (this.state !== 'calibrating') return;
+    const isOne = this.inputMode === 'webcam1';
+    const lh = this.handTracker.hands.left;
+    const rh = this.handTracker.hands.right;
+    const activeHands = isOne
+      ? (lh.detected ? [lh] : rh.detected ? [rh] : [])
+      : (lh.detected && rh.detected ? [lh, rh] : (lh.detected ? [lh] : rh.detected ? [rh] : []));
+
+    if (activeHands.length === 0) {
+      this.dom.calibDesc.textContent = '먼저 카메라 안에 손이 보이도록 올려주세요!';
+      return;
+    }
+
+    if (this.calibStep === 1) {
+      this.calibStep = 2;
+      this.calibTimer = 0;
+      this._updateCalibUI();
+    } else if (this.calibStep === 2) {
+      // Save child's personal maximum extension (even if fingers don't fully open)
+      this.handTracker.sampleOpenPalm();
+      this.calibStep = 3;
+      this.calibTimer = 0;
+      this._updateCalibUI();
+    } else if (this.calibStep === 3) {
+      // Save child's personal maximum flexion (even if fingers don't fully curl)
+      this.handTracker.sampleClosedFist();
+      const h0 = activeHands[0];
+      this.handTracker.calibration.minX = h0.rawX;
+      this.handTracker.calibration.maxX = h0.rawX;
+      this.handTracker.calibration.minY = h0.rawY;
+      this.handTracker.calibration.maxY = h0.rawY;
+      this.calibStep = 4;
+      this.calibTimer = 0;
+      this._updateCalibUI();
+    } else if (this.calibStep === 4) {
+      // Accept child's personal comfortable ROM (pad gently if span is very small)
+      const c = this.handTracker.calibration;
+      if (c.maxX - c.minX < 0.08) {
+        const cx = (c.minX + c.maxX) * 0.5;
+        c.minX = Math.max(0.05, cx - 0.14);
+        c.maxX = Math.min(0.95, cx + 0.14);
+      }
+      if (c.maxY - c.minY < 0.08) {
+        const cy = (c.minY + c.maxY) * 0.5;
+        c.minY = Math.max(0.05, cy - 0.12);
+        c.maxY = Math.min(0.95, cy + 0.12);
+      }
+      this._finishCalibration();
+    }
   }
 
   _tickCalibration(dt) {

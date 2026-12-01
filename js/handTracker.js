@@ -259,10 +259,10 @@ export class HandTracker {
         normX = 0.28 + Math.max(0, Math.min(1, t)) * 0.68;
       }
     } else {
-      normX = (match.palmX - c.minX) / Math.max(0.15, c.maxX - c.minX);
+      normX = (match.palmX - c.minX) / Math.max(0.08, c.maxX - c.minX);
     }
 
-    const normY = (match.palmY - c.minY) / Math.max(0.15, c.maxY - c.minY);
+    const normY = (match.palmY - c.minY) / Math.max(0.08, c.maxY - c.minY);
     const scaledX = 0.5 + (normX - 0.5) * this.sensitivity;
     const scaledY = 0.5 + (normY - 0.5) * this.sensitivity;
     const clampedX = Math.max(0.02, Math.min(0.98, scaledX));
@@ -274,10 +274,10 @@ export class HandTracker {
       state.screenY += (clampedY - state.screenY) * this.smoothing;
     }
 
-    // Hysteresis thresholds derived from calibration
-    const span = Math.max(0.25, c.openRatio - c.fistRatio);
-    const fistEnter = c.fistRatio + span * 0.34;
-    const fistExit = c.fistRatio + span * 0.58;
+    // Adaptive hysteresis thresholds derived from personal calibration (supports limited finger ROM)
+    const span = Math.max(0.06, c.openRatio - c.fistRatio);
+    const fistEnter = c.fistRatio + span * 0.38;
+    const fistExit = c.fistRatio + span * 0.62;
 
     // Consecutive-frame confirmation (2 frames enter, 2 frames exit)
     if (!state.isFist) {
@@ -402,7 +402,9 @@ export class HandTracker {
     if (this.hands.left.detected) vals.push(this.hands.left.curlRatio);
     if (this.hands.right.detected) vals.push(this.hands.right.curlRatio);
     if (vals.length) {
-      this.calibration.fistRatio = vals.reduce((a, b) => a + b, 0) / vals.length;
+      const avg = vals.reduce((a, b) => a + b, 0) / vals.length;
+      // Keep at least a small valid gap below openRatio for reliable trigger
+      this.calibration.fistRatio = Math.min(avg, this.calibration.openRatio - 0.06);
       return true;
     }
     return false;

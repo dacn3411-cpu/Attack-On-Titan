@@ -130,7 +130,12 @@
       <div class="calib-track">
         <div id="calib-progress-bar" class="calib-fill"></div>
       </div>
-      <button id="btn-calib-skip" class="secondary-btn full-width">기본값으로 바로 시작 (건너뛰기)</button>
+      <div class="calib-actions" style="display:flex; flex-direction:column; gap:8px; margin-top:12px;">
+        <button id="btn-calib-capture" class="primary-btn full-width" style="padding:11px 14px; font-size:14px;">
+          ✋ 현재 손 상태로 맞추기 (다음 단계)
+        </button>
+        <button id="btn-calib-skip" class="secondary-btn full-width">기본값으로 바로 시작 (건너뛰기)</button>
+      </div>
     </div>
   </div>
 
@@ -304,6 +309,6 @@
     </div>
   </div>
 
-  <script type="module" src="./js/main.js?v=25"></script>
+  <script type="module" src="./js/main.js?v=26"></script>
 </body>
 </html>
