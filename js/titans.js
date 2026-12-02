@@ -66,7 +66,7 @@ export const DIFFICULTY_PRESETS = {
     reqSpeed: 14,
     grabEnabled: true,
     grabDuration: 1.2,
-    aimAssistRadius: 0.029,
+    aimAssistRadius: 0.037,
     abnormalRatio: 0.5,
     fogNear: 28,
     fogFar: 185,
