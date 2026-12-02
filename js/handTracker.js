@@ -35,8 +35,8 @@ export class HandTracker {
 
     // Calibration baselines (normalized finger-tip to palm-center ratio)
     this.calibration = {
-      openRatio: 1.55,
-      fistRatio: 0.72,
+      openRatio: 1.62,
+      fistRatio: 0.65,
       minX: 0.15,
       maxX: 0.85,
       minY: 0.18,
@@ -60,7 +60,9 @@ export class HandTracker {
       rawY: initY,
       screenX: initX, // 0..1 (left to right on mirrored screen)
       screenY: initY, // 0..1 (top to bottom)
-      curlRatio: 1.5,
+      curlRatio: 1.6,
+      fullFist: false,
+      fullOpen: false,
       isFist: false,
       fistConfirmFrames: 0,
       openConfirmFrames: 0,
@@ -173,8 +175,15 @@ export class HandTracker {
       // Mirrored screen X: 1 - x so moving hand right moves cursor right
       const palmX = 1 - (lm[0].x + lm[5].x + lm[9].x + lm[13].x + lm[17].x) / 5;
       const palmY = (lm[0].y + lm[5].y + lm[9].y + lm[13].y + lm[17].y) / 5;
-      const curlRatio = this._computeCurlRatio(lm);
-      detectedList.push({ lm, palmX, palmY, curlRatio });
+      const posture = this._evaluateHandPosture(lm);
+      detectedList.push({
+        lm,
+        palmX,
+        palmY,
+        curlRatio: posture.curlRatio,
+        fullFist: posture.fullFist,
+        fullOpen: posture.fullOpen,
+      });
     }
 
     // Assign left/right consistently by screen-X position when 2 hands are visible
@@ -208,20 +217,65 @@ export class HandTracker {
   }
 
   /**
-   * Compute ratio of 4 fingertips (index, middle, ring, pinky) distance to palm center
-   * normalized by wrist-to-middle-MCP scale (excludes thumb to avoid false triggers)
+   * Anatomical posture check:
+   * - fullFist: ALL 4 fingers (index, middle, ring, pinky) folded tightly into the palm
+   *   (tip closer to wrist than PIP & MCP, and tucked close to palm center) PLUS thumb tucked in.
+   * - fullOpen: ALL 4 fingers fully extended straight out beyond PIP & MCP PLUS thumb spread open.
    */
-  _computeCurlRatio(lm) {
-    const palmX = (lm[0].x + lm[9].x) * 0.5;
-    const palmY = (lm[0].y + lm[9].y) * 0.5;
-    const scale = Math.hypot(lm[9].x - lm[0].x, lm[9].y - lm[0].y) || 0.001;
+  _evaluateHandPosture(lm) {
+    const wrist = lm[0];
+    const palmCenterX = (lm[0].x + lm[5].x + lm[9].x + lm[13].x + lm[17].x) / 5;
+    const palmCenterY = (lm[0].y + lm[5].y + lm[9].y + lm[13].y + lm[17].y) / 5;
+    const scale = Math.hypot(lm[9].x - wrist.x, lm[9].y - wrist.y) || 0.001;
 
-    const tipIndices = [8, 12, 16, 20];
-    let sum = 0;
-    for (const idx of tipIndices) {
-      sum += Math.hypot(lm[idx].x - palmX, lm[idx].y - palmY);
+    const fingers = [
+      [5, 6, 8],   // Index:  MCP, PIP, TIP
+      [9, 10, 12], // Middle: MCP, PIP, TIP
+      [13, 14, 16],// Ring:   MCP, PIP, TIP
+      [17, 18, 20],// Pinky:  MCP, PIP, TIP
+    ];
+
+    let curlSum = 0;
+    let curledFingers = 0;
+    let extendedFingers = 0;
+
+    for (let i = 0; i < 4; i++) {
+      const [mcpIdx, pipIdx, tipIdx] = fingers[i];
+      const mcp = lm[mcpIdx];
+      const pip = lm[pipIdx];
+      const tip = lm[tipIdx];
+
+      const tipPalmRatio = Math.hypot(tip.x - palmCenterX, tip.y - palmCenterY) / scale;
+      curlSum += tipPalmRatio;
+
+      const tipWrist = Math.hypot(tip.x - wrist.x, tip.y - wrist.y);
+      const pipWrist = Math.hypot(pip.x - wrist.x, pip.y - wrist.y);
+      const mcpWrist = Math.hypot(mcp.x - wrist.x, mcp.y - wrist.y);
+
+      // Tightly rolled into palm: tip folded past PIP toward wrist AND close to palm center
+      if (tipWrist < pipWrist * 0.96 && tipWrist < mcpWrist * 1.18 && tipPalmRatio <= 0.82) {
+        curledFingers++;
+      }
+
+      // Fully stretched out: tip clearly extended beyond PIP and MCP away from palm
+      if (tipWrist > pipWrist * 1.14 && tipWrist > mcpWrist * 1.38 && tipPalmRatio >= 1.15) {
+        extendedFingers++;
+      }
     }
-    return (sum / tipIndices.length) / scale;
+
+    // Thumb check (tip=4, IP=3, indexMCP=5, middleMCP=9, pinkyMCP=17)
+    const thumbToMidMcp = Math.hypot(lm[4].x - lm[9].x, lm[4].y - lm[9].y) / scale;
+    const thumbToIdxMcp = Math.hypot(lm[4].x - lm[5].x, lm[4].y - lm[5].y) / scale;
+    const thumbSpanPinky = Math.hypot(lm[4].x - lm[17].x, lm[4].y - lm[17].y) / scale;
+
+    const thumbTucked = thumbToMidMcp <= 0.92 || thumbToIdxMcp <= 0.72;
+    const thumbSpread = thumbToMidMcp >= 0.78 && thumbSpanPinky >= 1.05;
+
+    const curlRatio = curlSum / 4;
+    const fullFist = curledFingers === 4 && thumbTucked;
+    const fullOpen = extendedFingers === 4 && thumbSpread;
+
+    return { curlRatio, fullFist, fullOpen };
   }
 
   _updateSingleHand(state, match, side = 'left') {
@@ -229,6 +283,8 @@ export class HandTracker {
       state.lostFrames++;
       if (state.lostFrames >= 3) {
         state.detected = false;
+        state.fullFist = false;
+        state.fullOpen = false;
         state.isFist = false;
         state.fistConfirmFrames = 0;
         state.openConfirmFrames = 0;
@@ -242,6 +298,8 @@ export class HandTracker {
     state.rawX = match.palmX;
     state.rawY = match.palmY;
     state.curlRatio = match.curlRatio;
+    state.fullFist = match.fullFist;
+    state.fullOpen = match.fullOpen;
     state.landmarks = match.lm;
 
     const c = this.calibration;
@@ -274,14 +332,15 @@ export class HandTracker {
       state.screenY += (clampedY - state.screenY) * this.smoothing;
     }
 
-    // Tight fist hysteresis thresholds derived from personal calibration (requires firm full fist)
-    const span = Math.max(0.06, c.openRatio - c.fistRatio);
-    const fistEnter = c.fistRatio + span * 0.16;
-    const fistExit = c.fistRatio + span * 0.36;
+    // Strict full-fist & full-open hysteresis:
+    // - Enter FIST only when all fingers + thumb are curled into palm (fullFist) AND curlRatio <= fistEnter
+    // - Exit to OPEN only when hand is genuinely spread wide open (fullOpen) AND curlRatio >= openExit
+    const span = Math.max(0.08, c.openRatio - c.fistRatio);
+    const fistEnter = c.fistRatio + span * 0.14;
+    const openExit = c.fistRatio + span * 0.76;
 
-    // Consecutive-frame confirmation (3 frames enter for firm fist, 2 frames exit for snappy release)
     if (!state.isFist) {
-      if (match.curlRatio <= fistEnter) {
+      if (match.fullFist && match.curlRatio <= fistEnter) {
         state.fistConfirmFrames++;
         if (state.fistConfirmFrames >= 3) {
           state.isFist = true;
@@ -291,7 +350,7 @@ export class HandTracker {
         state.fistConfirmFrames = 0;
       }
     } else {
-      if (match.curlRatio >= fistExit) {
+      if (match.fullOpen && match.curlRatio >= openExit) {
         state.openConfirmFrames++;
         if (state.openConfirmFrames >= 2) {
           state.isFist = false;
@@ -374,8 +433,8 @@ export class HandTracker {
 
   resetCalibration() {
     this.calibration = {
-      openRatio: 1.55,
-      fistRatio: 0.92,
+      openRatio: 1.62,
+      fistRatio: 0.65,
       minX: 0.45,
       maxX: 0.55,
       minY: 0.45,
