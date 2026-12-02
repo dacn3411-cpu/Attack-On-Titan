@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { SoundEngine } from './audio.js?v=20';
-import { WalledCityWorld } from './world.js?v=22';
+import { WalledCityWorld } from './world.js?v=23';
 import { TitanManager } from './titans.js?v=25';
 import { ODMPhysics } from './physics.js?v=24';
 import { VMISystem } from './vmi.js?v=15';
@@ -9,7 +9,7 @@ import { InputController } from './input.js';
 
 /**
  * Attack on Titan: Omni-Directional Mobility (ODM) VMI Training
- * Ultra-Optimized 60fps Engine for Classroom / Integrated-GPU Laptops
+ * Ultra-Optimized 60fps Engine for Classroom / Integrated-GPU Laptops & Tablets
  */
 class AOTGameApp {
   constructor() {
@@ -24,7 +24,9 @@ class AOTGameApp {
     this.fpsFrames = 0;
     this.fpsDisplay = 60;
     this._hudAccum = 0;
-    this._currentDpr = 0.85;
+    const isMobileOrTablet = (navigator.maxTouchPoints > 1) || /Android|iPad|iPhone|Tablet/i.test(navigator.userAgent);
+    this._maxDpr = Math.min(window.devicePixelRatio || 1, isMobileOrTablet ? 1.25 : 1.0);
+    this._currentDpr = this._maxDpr;
 
     this.raycaster = new THREE.Raycaster();
     this.raycaster.far = 185;
@@ -136,9 +138,9 @@ class AOTGameApp {
     try {
       this.renderer = new THREE.WebGLRenderer({
         canvas: this.dom.canvas,
-        antialias: false,
+        antialias: true,
         stencil: false,
-        precision: 'mediump',
+        precision: 'highp',
         powerPreference: 'high-performance',
       });
     } catch (err) {
@@ -154,7 +156,7 @@ class AOTGameApp {
     this.camera = new THREE.PerspectiveCamera(
       74,
       window.innerWidth / window.innerHeight,
-      0.25,
+      0.35,
       450
     );
     this.scene.add(this.camera);
@@ -1198,10 +1200,15 @@ class AOTGameApp {
       this.fpsAccum = 0;
       this.fpsFrames = 0;
 
-      // Adaptive Resolution Scaling for weak classroom GPUs (keeps gameplay smooth)
-      if (this.state === 'playing' && this.fpsDisplay < 42 && this._currentDpr > 0.6) {
-        this._currentDpr = Math.max(0.6, +(this._currentDpr - 0.1).toFixed(2));
-        this.renderer.setPixelRatio(this._currentDpr);
+      // Adaptive Resolution Scaling for classroom GPUs & tablets (keeps gameplay smooth & crisp)
+      if (this.state === 'playing') {
+        if (this.fpsDisplay < 38 && this._currentDpr > 0.8) {
+          this._currentDpr = Math.max(0.8, +(this._currentDpr - 0.1).toFixed(2));
+          this.renderer.setPixelRatio(this._currentDpr);
+        } else if (this.fpsDisplay >= 54 && this._currentDpr < this._maxDpr) {
+          this._currentDpr = Math.min(this._maxDpr, +(this._currentDpr + 0.05).toFixed(2));
+          this.renderer.setPixelRatio(this._currentDpr);
+        }
       }
     }
 

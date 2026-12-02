@@ -14,8 +14,9 @@ function makePixelTexture(size, drawFn, repeatX = 1, repeatY = 1) {
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.magFilter = THREE.NearestFilter;
-  tex.minFilter = THREE.NearestFilter;
-  tex.generateMipmaps = false;
+  tex.minFilter = THREE.NearestMipmapLinearFilter;
+  tex.generateMipmaps = true;
+  tex.anisotropy = 4;
   tex.colorSpace = THREE.SRGBColorSpace;
 
   if (repeatX !== 1 || repeatY !== 1) {

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createVoxelTextures } from './textures.js';
+import { createVoxelTextures } from './textures.js?v=23';
 
 /**
  * Ultra-Lightweight 60fps Minecraft-Style Voxel Walled City (Shiganshina)
@@ -60,10 +60,15 @@ export class WalledCityWorld {
 
     const road = new THREE.Mesh(
       new THREE.PlaneGeometry(40, 620),
-      new THREE.MeshLambertMaterial({ map: this.textures.cobble })
+      new THREE.MeshLambertMaterial({
+        map: this.textures.cobble,
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -2,
+      })
     );
     road.rotation.x = -Math.PI / 2;
-    road.position.set(0, 0.08, -270);
+    road.position.set(0, 0.18, -270);
     this.scene.add(road);
 
     const curbMat = new THREE.MeshLambertMaterial({ color: 0x9ca3af });
