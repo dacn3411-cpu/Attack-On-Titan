@@ -393,15 +393,15 @@ class AOTGameApp {
   _updateCalibUI() {
     const isOne = this.inputMode === 'webcam1';
     const steps = isOne ? {
-      1: ['1/4 한손 인식 확인', '편한 손 하나를 위쪽 스켈레톤 창에 보여주세요.'],
-      2: ['2/4 손바닥 펼치기 측정', '손가락을 편 상태를 1.5초간 유지하세요.'],
-      3: ['3/4 주먹 쥐기 측정', '주먹을 쥔 상태를 1.5초간 유지하세요.'],
-      4: ['4/4 이동 범위 보정', '손을 좌우·상하로 편안하게 움직여 감도를 자동 보정합니다.'],
+      1: ['1/4 한손 인식 확인', '편한 손 하나를 위쪽 스켈레톤 창에 3초간 보여주세요.'],
+      2: ['2/4 손바닥 펼치기 측정', '손가락을 활짝 편 상태를 3초간 유지하세요.'],
+      3: ['3/4 주먹 쥐기 측정', '주먹을 꽉 쥔 상태를 3초간 유지하세요.'],
+      4: ['4/4 이동 범위 보정', '3초 동안 손을 좌우·상하로 편안하게 움직여 주세요.'],
     } : {
-      1: ['1/4 양손 인식 확인', '양손을 어깨 너비로 편하게 위쪽 스켈레톤 창에 보여주세요.'],
-      2: ['2/4 손바닥 펼치기 측정', '양손 손가락을 활짝 편 상태를 1.5초간 유지하세요.'],
-      3: ['3/4 주먹 쥐기 측정', '양손 주먹을 꽉 쥔 상태를 1.5초간 유지하세요.'],
-      4: ['4/4 이동 범위 보정', '양손을 좌우·상하로 편안하게 움직여 감도를 자동 보정합니다.'],
+      1: ['1/4 양손 인식 확인', '양손을 어깨 너비로 위쪽 스켈레톤 창에 3초간 보여주세요.'],
+      2: ['2/4 손바닥 펼치기 측정', '양손 손가락을 활짝 편 상태를 3초간 유지하세요.'],
+      3: ['3/4 주먹 쥐기 측정', '양손 주먹을 꽉 쥔 상태를 3초간 유지하세요.'],
+      4: ['4/4 이동 범위 보정', '3초 동안 양손을 좌우·상하로 편안하게 움직여 주세요.'],
     };
     const [title, desc] = steps[this.calibStep] || steps[1];
     this.dom.calibTitle.textContent = title;
@@ -470,6 +470,7 @@ class AOTGameApp {
   }
 
   _tickCalibration(dt) {
+    const STEP_DURATION = 3.0;
     const isOne = this.inputMode === 'webcam1';
     const lh = this.handTracker.hands.left;
     const rh = this.handTracker.hands.right;
@@ -481,17 +482,18 @@ class AOTGameApp {
     if (this.calibStep === 1) {
       if (readyDetected) {
         this.calibTimer += dt;
+        const rem = Math.max(0, STEP_DURATION - this.calibTimer).toFixed(1);
         this.dom.calibDesc.textContent = isOne
-          ? '손이 인식되었습니다! 잠시 유지해 주세요...'
-          : '양손이 모두 인식되었습니다! 잠시 유지해 주세요...';
+          ? `손 인식 중... 그대로 유지해 주세요! (${rem}초)`
+          : `양손 인식 중... 그대로 유지해 주세요! (${rem}초)`;
       } else {
         this.calibTimer = Math.max(0, this.calibTimer - dt * 1.5);
         this.dom.calibDesc.textContent = isOne
           ? '편한 손 하나를 위쪽 스켈레톤 창에 보여주세요.'
           : '왼손(파랑)과 오른손(주황)을 모두 위쪽 스켈레톤 창에 보여주세요.';
       }
-      this.dom.calibBar.style.width = `${Math.min(100, (this.calibTimer / 1.0) * 100)}%`;
-      if (this.calibTimer >= 1.0) {
+      this.dom.calibBar.style.width = `${Math.min(100, (this.calibTimer / STEP_DURATION) * 100)}%`;
+      if (this.calibTimer >= STEP_DURATION) {
         this.calibStep = 2;
         this.calibTimer = 0;
         this._updateCalibUI();
@@ -502,35 +504,37 @@ class AOTGameApp {
       if (allOpen) {
         this.calibTimer += dt;
         this.handTracker.sampleOpenPalm();
-        this.dom.calibDesc.textContent = '손바닥 펼침 인식 중... 그대로 유지하세요!';
+        const rem = Math.max(0, STEP_DURATION - this.calibTimer).toFixed(1);
+        this.dom.calibDesc.textContent = `손바닥 펼침 측정 중... 그대로 유지하세요! (${rem}초)`;
       } else {
         this.calibTimer = Math.max(0, this.calibTimer - dt);
         this.dom.calibDesc.textContent = readyDetected
           ? '손가락을 활짝 펴주세요! (아직 주먹/접힘 상태입니다)'
           : '손이 인식되지 않았습니다. 카메라 안에 손을 보여주세요.';
       }
-      this.dom.calibBar.style.width = `${Math.min(100, (this.calibTimer / 1.2) * 100)}%`;
-      if (this.calibTimer >= 1.2) {
+      this.dom.calibBar.style.width = `${Math.min(100, (this.calibTimer / STEP_DURATION) * 100)}%`;
+      if (this.calibTimer >= STEP_DURATION) {
         this.calibStep = 3;
         this.calibTimer = 0;
         this._updateCalibUI();
       }
     } else if (this.calibStep === 3) {
-      // Strictly require fingers curled into a FIST (curlRatio significantly smaller than openRatio)
-      const fistThreshold = Math.min(1.12, this.handTracker.calibration.openRatio * 0.78);
+      // Strictly require a firm FIST
+      const fistThreshold = Math.min(1.02, this.handTracker.calibration.openRatio * 0.68);
       const allFist = readyDetected && activeHands.every((h) => h.curlRatio <= fistThreshold);
       if (allFist) {
         this.calibTimer += dt;
         this.handTracker.sampleClosedFist();
-        this.dom.calibDesc.textContent = '주먹 쥐기 인식 중... 그대로 유지하세요!';
+        const rem = Math.max(0, STEP_DURATION - this.calibTimer).toFixed(1);
+        this.dom.calibDesc.textContent = `주먹 꽉 쥐기 측정 중... 그대로 유지하세요! (${rem}초)`;
       } else {
         this.calibTimer = Math.max(0, this.calibTimer - dt);
         this.dom.calibDesc.textContent = readyDetected
-          ? '주먹을 꽉 쥐어주세요! (아직 손이 펼쳐져 있습니다)'
+          ? '주먹을 꽉 쥐어주세요! (손가락을 끝까지 말아 쥐어야 합니다)'
           : '손이 인식되지 않았습니다. 카메라 안에 손을 보여주세요.';
       }
-      this.dom.calibBar.style.width = `${Math.min(100, (this.calibTimer / 1.2) * 100)}%`;
-      if (this.calibTimer >= 1.2) {
+      this.dom.calibBar.style.width = `${Math.min(100, (this.calibTimer / STEP_DURATION) * 100)}%`;
+      if (this.calibTimer >= STEP_DURATION) {
         this.calibStep = 4;
         this.calibTimer = 0;
         // Reset min/max range right before step 4 so progress reflects real movement
@@ -542,29 +546,31 @@ class AOTGameApp {
         this._updateCalibUI();
       }
     } else if (this.calibStep === 4) {
-      // Strictly require actual left-right AND up-down hand movement!
+      // Measure comfortable left-right & up-down movement over 3.0 seconds
       if (readyDetected) {
+        this.calibTimer += dt;
         this.handTracker.expandRangeSample();
-      }
-      const c = this.handTracker.calibration;
-      const spanX = c.maxX - c.minX;
-      const spanY = c.maxY - c.minY;
-      const progX = Math.min(1, spanX / 0.28);
-      const progY = Math.min(1, spanY / 0.18);
-      const totalProg = (progX * 0.5 + progY * 0.5) * 100;
-      this.dom.calibBar.style.width = `${Math.min(100, totalProg)}%`;
-
-      if (!readyDetected) {
+        const rem = Math.max(0, STEP_DURATION - this.calibTimer).toFixed(1);
+        this.dom.calibDesc.textContent = `손을 좌우·위아래로 크게 움직여 주세요! (${rem}초)`;
+      } else {
+        this.calibTimer = Math.max(0, this.calibTimer - dt);
         this.dom.calibDesc.textContent = '손을 카메라 안에 보여주고 좌우·상하로 움직여 주세요.';
-      } else if (progX < 1 && progY < 1) {
-        this.dom.calibDesc.textContent = '손을 좌우와 위아래로 크게 움직여 주세요!';
-      } else if (progX < 1) {
-        this.dom.calibDesc.textContent = '좋아요! 이제 손을 좌우로 조금 더 움직여 주세요.';
-      } else if (progY < 1) {
-        this.dom.calibDesc.textContent = '좋아요! 이제 손을 위아래로 조금 더 움직여 주세요.';
       }
 
-      if (progX >= 1 && progY >= 1) {
+      this.dom.calibBar.style.width = `${Math.min(100, (this.calibTimer / STEP_DURATION) * 100)}%`;
+
+      if (this.calibTimer >= STEP_DURATION) {
+        const c = this.handTracker.calibration;
+        if (c.maxX - c.minX < 0.08) {
+          const cx = (c.minX + c.maxX) * 0.5;
+          c.minX = Math.max(0.05, cx - 0.14);
+          c.maxX = Math.min(0.95, cx + 0.14);
+        }
+        if (c.maxY - c.minY < 0.08) {
+          const cy = (c.minY + c.maxY) * 0.5;
+          c.minY = Math.max(0.05, cy - 0.12);
+          c.maxY = Math.min(0.95, cy + 0.12);
+        }
         this._finishCalibration();
       }
     }
