@@ -36,7 +36,7 @@ export class HandTracker {
     // Calibration baselines (normalized finger-tip to palm-center ratio)
     this.calibration = {
       openRatio: 1.55,
-      fistRatio: 0.92,
+      fistRatio: 0.72,
       minX: 0.15,
       maxX: 0.85,
       minY: 0.18,
@@ -274,16 +274,16 @@ export class HandTracker {
       state.screenY += (clampedY - state.screenY) * this.smoothing;
     }
 
-    // Adaptive hysteresis thresholds derived from personal calibration (supports limited finger ROM)
+    // Tight fist hysteresis thresholds derived from personal calibration (requires firm full fist)
     const span = Math.max(0.06, c.openRatio - c.fistRatio);
-    const fistEnter = c.fistRatio + span * 0.38;
-    const fistExit = c.fistRatio + span * 0.62;
+    const fistEnter = c.fistRatio + span * 0.16;
+    const fistExit = c.fistRatio + span * 0.36;
 
-    // Consecutive-frame confirmation (2 frames enter, 2 frames exit)
+    // Consecutive-frame confirmation (3 frames enter for firm fist, 2 frames exit for snappy release)
     if (!state.isFist) {
       if (match.curlRatio <= fistEnter) {
         state.fistConfirmFrames++;
-        if (state.fistConfirmFrames >= 2) {
+        if (state.fistConfirmFrames >= 3) {
           state.isFist = true;
           state.fistConfirmFrames = 0;
         }

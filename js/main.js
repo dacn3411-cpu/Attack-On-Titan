@@ -4,7 +4,7 @@ import { WalledCityWorld } from './world.js?v=24';
 import { TitanManager } from './titans.js?v=26';
 import { ODMPhysics } from './physics.js?v=24';
 import { VMISystem } from './vmi.js?v=15';
-import { HandTracker } from './handTracker.js?v=26';
+import { HandTracker } from './handTracker.js?v=27';
 import { InputController } from './input.js';
 
 /**
