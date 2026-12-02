@@ -271,7 +271,7 @@ export class HandTracker {
     const curlRatio = curlSum / 4;
     const fullFist = curledFingers === 4 && thumbTucked;
 
-    return { curlRatio, fullFist, fullOpen: curlRatio >= 1.22 };
+    return { curlRatio, fullFist, fullOpen: curlRatio >= 0.98 };
   }
 
   _updateSingleHand(state, match, side = 'left') {
@@ -328,12 +328,12 @@ export class HandTracker {
       state.screenY += (clampedY - state.screenY) * this.smoothing;
     }
 
-    // Strict full-fist entry + original comfortable open-hand release:
+    // Strict full-fist entry + 80%-relaxed open-hand release:
     // - Enter FIST only when all fingers + thumb are curled into palm (fullFist) AND curlRatio <= fistEnter
-    // - Exit to OPEN using the original comfortable curlRatio threshold (fistExit = fistRatio + span * 0.62)
+    // - Exit to OPEN as soon as hand is no longer fullFist AND curlRatio >= fistExit (0.49 = 80% of 0.62)
     const span = Math.max(0.06, c.openRatio - c.fistRatio);
     const fistEnter = c.fistRatio + span * 0.14;
-    const fistExit = c.fistRatio + span * 0.62;
+    const fistExit = c.fistRatio + span * 0.49;
 
     if (!state.isFist) {
       if (match.fullFist && match.curlRatio <= fistEnter) {
@@ -346,7 +346,7 @@ export class HandTracker {
         state.fistConfirmFrames = 0;
       }
     } else {
-      if (match.curlRatio >= fistExit) {
+      if (!match.fullFist && match.curlRatio >= fistExit) {
         state.openConfirmFrames++;
         if (state.openConfirmFrames >= 2) {
           state.isFist = false;

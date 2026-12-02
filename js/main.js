@@ -4,7 +4,7 @@ import { WalledCityWorld } from './world.js?v=25';
 import { TitanManager } from './titans.js?v=27';
 import { ODMPhysics } from './physics.js?v=25';
 import { VMISystem } from './vmi.js?v=16';
-import { HandTracker } from './handTracker.js?v=29';
+import { HandTracker } from './handTracker.js?v=30';
 import { InputController } from './input.js';
 
 /**
@@ -499,8 +499,8 @@ class AOTGameApp {
         this._updateCalibUI();
       }
     } else if (this.calibStep === 2) {
-      // Original comfortable open-palm check (curlRatio >= 1.22)
-      const allOpen = readyDetected && activeHands.every((h) => h.curlRatio >= 1.22);
+      // 80%-relaxed open-palm check (curlRatio >= 0.98 & not curled into a fist — matches blue open skeleton!)
+      const allOpen = readyDetected && activeHands.every((h) => !h.fullFist && h.curlRatio >= 0.98);
       if (allOpen) {
         this.calibTimer += dt;
         this.handTracker.sampleOpenPalm();
@@ -509,7 +509,7 @@ class AOTGameApp {
       } else {
         this.calibTimer = Math.max(0, this.calibTimer - dt);
         this.dom.calibDesc.textContent = readyDetected
-          ? '손가락을 활짝 펴주세요! (아직 주먹/접힘 상태입니다)'
+          ? '손가락을 조금 더 펴주세요! (아직 주먹/접힘 상태입니다)'
           : '손이 인식되지 않았습니다. 카메라 안에 손을 보여주세요.';
       }
       this.dom.calibBar.style.width = `${Math.min(100, (this.calibTimer / STEP_DURATION) * 100)}%`;
