@@ -229,6 +229,38 @@ export function createVoxelTextures() {
     ctx.fillRect(10, 10, 2, 2);
   });
 
+  // 11. Shiganshina Fortified Wall Gate (Heavy timber + dark iron bands & double-door seam)
+  const wallGate = makePixelTexture(16, (ctx) => {
+    const rand = seededNoise(1111);
+    const woods = ['#4b3523', '#573d28', '#3e2b1c', '#503824'];
+    for (let y = 0; y < 16; y++) {
+      for (let x = 0; x < 16; x++) {
+        ctx.fillStyle = woods[Math.floor(rand() * woods.length)];
+        ctx.fillRect(x, y, 1, 1);
+      }
+    }
+    // Vertical plank grooves
+    ctx.fillStyle = '#2b1d12';
+    for (let x = 2; x < 16; x += 2) {
+      ctx.fillRect(x, 0, 1, 16);
+    }
+    // Heavy iron horizontal reinforcement bands
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(0, 2, 16, 2);
+    ctx.fillRect(0, 7, 16, 2);
+    ctx.fillRect(0, 12, 16, 2);
+    // Iron rivets
+    ctx.fillStyle = '#94a3b8';
+    for (const y of [2, 7, 12]) {
+      for (const x of [1, 5, 10, 14]) {
+        ctx.fillRect(x, y, 1, 1);
+      }
+    }
+    // Center double-gate vertical seam
+    ctx.fillStyle = '#111827';
+    ctx.fillRect(7, 0, 2, 16);
+  }, 2, 2);
+
   return {
     grass,
     cobble,
@@ -240,5 +272,6 @@ export function createVoxelTextures() {
     titanSkin,
     titanFace,
     oreBlock,
+    wallGate,
   };
 }

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createVoxelTextures } from './textures.js?v=23';
+import { createVoxelTextures } from './textures.js?v=24';
 
 /**
  * Ultra-Lightweight 60fps Minecraft-Style Voxel Walled City (Shiganshina)
@@ -80,18 +80,63 @@ export class WalledCityWorld {
     this.scene.add(curbL, curbR);
   }
 
+  _buildWallGate(x, z, rotY, frameMat, ironMat, gateMat) {
+    const group = new THREE.Group();
+    group.position.set(x, 0, z);
+    group.rotation.y = rotY;
+
+    // Massive protruding stone pillars flanking the gate
+    const pillarGeo = new THREE.BoxGeometry(7, 50, 7);
+    const pillarL = new THREE.Mesh(pillarGeo, frameMat);
+    pillarL.position.set(-20.5, 25, 0);
+    const pillarR = new THREE.Mesh(pillarGeo, frameMat);
+    pillarR.position.set(20.5, 25, 0);
+    group.add(pillarL, pillarR);
+
+    // Stepped stone arch lintel & top keystone overhang
+    const lintelMain = new THREE.Mesh(new THREE.BoxGeometry(48, 8, 8), frameMat);
+    lintelMain.position.set(0, 48, 0.5);
+    const lintelTop = new THREE.Mesh(new THREE.BoxGeometry(52, 4, 9), frameMat);
+    lintelTop.position.set(0, 54, 0.8);
+    const keystone = new THREE.Mesh(new THREE.BoxGeometry(8, 10, 9.5), ironMat);
+    keystone.position.set(0, 49, 1.0);
+    group.add(lintelMain, lintelTop, keystone);
+
+    // Fortified double-leaf gate door (recessed cleanly inside stone frame, no Z-fighting)
+    const door = new THREE.Mesh(new THREE.BoxGeometry(34, 44, 3), gateMat);
+    door.position.set(0, 22, -1.2);
+    group.add(door);
+
+    // Iron portcullis grille bars across upper gate
+    const barGeo = new THREE.BoxGeometry(1.1, 44, 1.2);
+    for (let bx = -13; bx <= 13; bx += 6.5) {
+      const bar = new THREE.Mesh(barGeo, ironMat);
+      bar.position.set(bx, 22, 0.7);
+      group.add(bar);
+    }
+    const crossGeo = new THREE.BoxGeometry(34, 1.4, 1.3);
+    for (const by of [12, 26, 38]) {
+      const cross = new THREE.Mesh(crossGeo, ironMat);
+      cross.position.set(0, by, 0.8);
+      group.add(cross);
+    }
+
+    this.scene.add(group);
+  }
+
   _buildOuterWalls() {
     const wallMat = new THREE.MeshLambertMaterial({ map: this.textures.stoneBrick });
-    const darkStoneMat = new THREE.MeshLambertMaterial({ color: 0x4b5563 });
+    const frameMat = new THREE.MeshLambertMaterial({ color: 0x64748b });
+    const ironMat = new THREE.MeshLambertMaterial({ color: 0x1f2937 });
+    const gateMat = new THREE.MeshLambertMaterial({ map: this.textures.wallGate });
 
     const southWall = new THREE.Mesh(new THREE.BoxGeometry(520, 150, 24), wallMat);
     southWall.position.set(0, 75, 65);
     this.scene.add(southWall);
     this.buildingAABBs.push(new THREE.Box3().setFromObject(southWall));
 
-    const gate = new THREE.Mesh(new THREE.BoxGeometry(28, 34, 26), darkStoneMat);
-    gate.position.set(0, 17, 65);
-    this.scene.add(gate);
+    // South Wall Gate (facing -Z into city)
+    this._buildWallGate(0, 52.5, Math.PI, frameMat, ironMat, gateMat);
 
     // Instanced battlements (1 draw call)
     const merlonXs = [];
@@ -115,15 +160,20 @@ export class WalledCityWorld {
     this.scene.add(northWall);
     this.buildingAABBs.push(new THREE.Box3().setFromObject(northWall));
 
+    // North Wall Main Gate (facing +Z straight down central avenue!)
+    this._buildWallGate(0, -597.5, 0, frameMat, ironMat, gateMat);
+
     const westWall = new THREE.Mesh(new THREE.BoxGeometry(20, 150, 700), wallMat);
     westWall.position.set(-250, 75, -270);
     this.scene.add(westWall);
     this.buildingAABBs.push(new THREE.Box3().setFromObject(westWall));
+    this._buildWallGate(-239.5, -270, Math.PI / 2, frameMat, ironMat, gateMat);
 
     const eastWall = new THREE.Mesh(new THREE.BoxGeometry(20, 150, 700), wallMat);
     eastWall.position.set(250, 75, -270);
     this.scene.add(eastWall);
     this.buildingAABBs.push(new THREE.Box3().setFromObject(eastWall));
+    this._buildWallGate(239.5, -270, -Math.PI / 2, frameMat, ironMat, gateMat);
   }
 
   _buildBuildings() {

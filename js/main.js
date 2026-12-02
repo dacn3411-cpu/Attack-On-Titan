@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { SoundEngine } from './audio.js?v=20';
-import { WalledCityWorld } from './world.js?v=23';
+import { WalledCityWorld } from './world.js?v=24';
 import { TitanManager } from './titans.js?v=25';
 import { ODMPhysics } from './physics.js?v=24';
 import { VMISystem } from './vmi.js?v=15';
