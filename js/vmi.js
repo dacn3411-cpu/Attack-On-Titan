@@ -57,7 +57,8 @@ export class VMISystem {
       if (this.lastLockTitan !== lockedTitan) {
         this.lastLockTitan = lockedTitan;
         this.lastLockTime = now;
-        const aimRt = Math.max(80, Math.min(3000, now - this.lastTitanSeenTime));
+        // Wide 10,000ms cap preserves true clinical progression for slower children (outliers handled by trimmed mean)
+        const aimRt = Math.max(80, Math.min(10000, now - this.lastTitanSeenTime));
         this.metrics.visualAimTimes.push(aimRt);
       }
     } else if (this.lastLockTitan !== null) {
@@ -74,7 +75,8 @@ export class VMISystem {
       else this.metrics.rightWires++;
 
       if (lockedTitan && this.lastLockTime > 0) {
-        const motorRt = Math.max(30, Math.min(2000, performance.now() - this.lastLockTime));
+        // Wide 5,000ms cap preserves true motor initiation latency without artificial ceiling
+        const motorRt = Math.max(30, Math.min(5000, performance.now() - this.lastLockTime));
         this.metrics.motorExecutionTimes.push(motorRt);
         this.lastLockTime = 0;
       }
@@ -82,7 +84,7 @@ export class VMISystem {
   }
 
   recordTitanHit(type) {
-    const tierBonus = this.tier === 'hard' ? 1.5 : this.tier === 'normal' ? 1.2 : 1.0;
+    const tierBonus = this.tier === 'master' ? 1.8 : this.tier === 'hard' ? 1.5 : this.tier === 'normal' ? 1.2 : 1.0;
     if (type === 'nape') {
       this.metrics.napeKills++;
       this.metrics.combo++;
@@ -105,16 +107,37 @@ export class VMISystem {
     this.metrics.combo = 0;
   }
 
+  /**
+   * Trimmed Mean (절사평균): drops highest & lowest extremes (e.g., initial wall-dive travel time
+   * or accidental edge graze) while preserving genuine slow or fast performance across sessions.
+   */
+  _computeTrimmedMean(arr) {
+    const n = arr.length;
+    if (n === 0) return 0;
+    if (n <= 2) {
+      let sum = 0;
+      for (let i = 0; i < n; i++) sum += arr[i];
+      return Math.round(sum / n);
+    }
+
+    const sorted = arr.slice().sort((a, b) => a - b);
+    // For 3..4 samples, drop 1 min & 1 max (leaves middle 1..2); for >=5 samples, trim 20% from each tail (min 1)
+    const trimCount = n <= 4 ? 1 : Math.max(1, Math.floor(n * 0.2));
+    let sum = 0;
+    let count = 0;
+    for (let i = trimCount; i < n - trimCount; i++) {
+      sum += sorted[i];
+      count++;
+    }
+    return count > 0 ? Math.round(sum / count) : Math.round(sorted[Math.floor(n / 2)]);
+  }
+
   getAvgAimRT() {
-    const arr = this.metrics.visualAimTimes;
-    if (!arr.length) return 0;
-    return Math.round(arr.reduce((a, b) => a + b, 0) / arr.length);
+    return this._computeTrimmedMean(this.metrics.visualAimTimes);
   }
 
   getAvgMotorRT() {
-    const arr = this.metrics.motorExecutionTimes;
-    if (!arr.length) return 0;
-    return Math.round(arr.reduce((a, b) => a + b, 0) / arr.length);
+    return this._computeTrimmedMean(this.metrics.motorExecutionTimes);
   }
 
   getAccuracyPct() {
@@ -131,14 +154,14 @@ export class VMISystem {
       : 0.7;
     const aimScore = Math.max(0, Math.min(30, Math.round(accRatio * 30)));
 
-    // 2. 2-Stage Reaction Time (20 pts — calibrated for 3D ODM flight & intentional grapple timing)
+    // 2. 2-Stage Reaction Time (20 pts — Trimmed Mean, calibrated for 3D flight & pediatric progression)
     const avgAim = this.getAvgAimRT();
     const avgMotor = this.getAvgMotorRT();
     const aimRtScore = avgAim === 0 ? 10 : Math.round(
-      THREE.MathUtils.clamp((3200 - avgAim) / (3200 - 1200), 0, 1) * 12
+      THREE.MathUtils.clamp((4800 - avgAim) / (4800 - 1200), 0, 1) * 12
     );
     const motorRtScore = avgMotor === 0 ? 7 : Math.round(
-      THREE.MathUtils.clamp((2200 - avgMotor) / (2200 - 900), 0, 1) * 8
+      THREE.MathUtils.clamp((3200 - avgMotor) / (3200 - 900), 0, 1) * 8
     );
     const rtScore = Math.max(0, Math.min(20, aimRtScore + motorRtScore));
 
