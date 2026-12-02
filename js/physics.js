@@ -47,6 +47,20 @@ export class ODMPhysics {
     // First-person twin blades & hip gear attached to camera
     this.slashTimer = 0;
     this.screenShake = 0;
+    this._scratchFwd = new THREE.Vector3();
+    this._scratchRight = new THREE.Vector3();
+    this._scratchCamFwd = new THREE.Vector3();
+    this._scratchRearPos = new THREE.Vector3();
+    this._scratchToAnchor = new THREE.Vector3();
+    this._scratchBurst = new THREE.Vector3();
+    this._scratchMid = new THREE.Vector3();
+    this._scratchDiff = new THREE.Vector3();
+    this._scratchCurEnd = new THREE.Vector3();
+    this._scratchHipWorld = new THREE.Vector3();
+    this._hipOffsets = {
+      left: new THREE.Vector3(-0.65, -0.55, -0.35),
+      right: new THREE.Vector3(0.65, -0.55, -0.35),
+    };
     this._buildFirstPersonRig();
     this._buildWireVisuals();
   }
@@ -222,16 +236,16 @@ export class ODMPhysics {
    */
   launchUpward(minUpVel = 42) {
     this.velocity.y = Math.max(this.velocity.y + minUpVel * 0.45, minUpVel);
-    const burstPos = this.position.clone();
-    burstPos.y -= 1.2;
-    this.world.emitParticles(burstPos, 8, 0xeef6ff, 12, 0.4, 1.1);
+    this._scratchBurst.copy(this.position);
+    this._scratchBurst.y -= 1.2;
+    this.world.emitParticles(this._scratchBurst, 8, 0xeef6ff, 12, 0.4, 1.1);
   }
 
   getSpeed() {
     return this.velocity.length();
   }
 
-  getForwardVector(out = new THREE.Vector3()) {
+  getForwardVector(out = this._scratchCamFwd) {
     return out.set(0, 0, -1).applyQuaternion(this.camera.quaternion).normalize();
   }
 
@@ -275,8 +289,8 @@ export class ODMPhysics {
     }
 
     // 3. WASD / Micro-thrust adjustments
-    const forward = new THREE.Vector3(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
-    const right = new THREE.Vector3(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
+    const forward = this._scratchFwd.set(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
+    const right = this._scratchRight.set(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
     const moveAccel = controls.sprint ? 36 : 24;
     if (controls.moveZ) {
       this.velocity.addScaledVector(forward, controls.moveZ * moveAccel * dt);
@@ -286,22 +300,27 @@ export class ODMPhysics {
     }
 
     // 4. Wire Tension, Spring Force, Pendulum Constraint & Orbit Assist
-    const activeWires = [this.wires.left, this.wires.right].filter((w) => w.active);
+    let activeWireCount = 0;
     let lateralTorque = 0;
+    const wireSides = ['left', 'right'];
 
-    for (const w of activeWires) {
+    for (let wi = 0; wi < 2; wi++) {
+      const w = this.wires[wireSides[wi]];
+      if (!w.active) continue;
+      activeWireCount++;
       w.holdTime += dt;
 
       // Keep wire anchor locked onto the moving Titan's head/neck in real time (prevents dangling in empty air!)
       if (w.attachedTitan) {
         if (!w.attachedTitan.alive) {
           this.releaseWire(w.side, true);
+          activeWireCount--;
           continue;
         }
         w.attachedTitan.napeMesh.getWorldPosition(w.anchor);
       }
 
-      const toAnchor = new THREE.Vector3().subVectors(w.anchor, this.position);
+      const toAnchor = this._scratchToAnchor.subVectors(w.anchor, this.position);
       const dist = toAnchor.length();
       if (dist < 0.5) continue;
       const dir = toAnchor.divideScalar(dist);
@@ -348,13 +367,13 @@ export class ODMPhysics {
     const wantsBoost = controls.boost && this.gas > 1;
     this.isBoosting = wantsBoost;
     if (wantsBoost) {
-      const camFwd = this.getForwardVector();
+      const camFwd = this.getForwardVector(this._scratchCamFwd);
       this.velocity.addScaledVector(camFwd, this.boostAccel * dt);
       this.velocity.y += 38.0 * dt;
       this.gas = Math.max(0, this.gas - 14.0 * dt);
 
       if (Math.random() < 0.45) {
-        const rearPos = this.position.clone().addScaledVector(camFwd, -1.8);
+        const rearPos = this._scratchRearPos.copy(this.position).addScaledVector(camFwd, -1.8);
         rearPos.y -= 0.7;
         this.world.emitParticles(rearPos, 1, 0xeef6ff, 7, 0.3, 0.85);
       }
@@ -402,7 +421,7 @@ export class ODMPhysics {
     }
 
     this.syncCamera(dt);
-    this.sound.setWireReelLoop(activeWires.length > 0, speed);
+    this.sound.setWireReelLoop(activeWireCount > 0, speed);
     this._updateWireVisuals(dt);
     this._updateSwords(dt, speed);
   }
@@ -425,17 +444,14 @@ export class ODMPhysics {
   }
 
   _updateWireVisuals(dt) {
-    const hipOffsets = {
-      left: new THREE.Vector3(-0.65, -0.55, -0.35),
-      right: new THREE.Vector3(0.65, -0.55, -0.35),
-    };
-    const mid = new THREE.Vector3();
-    const diff = new THREE.Vector3();
+    const mid = this._scratchMid;
+    const diff = this._scratchDiff;
+    const hipWorld = this._scratchHipWorld;
 
     for (const side of ['left', 'right']) {
       const w = this.wires[side];
       const vis = this.wireVisuals[side];
-      const hipWorld = hipOffsets[side].clone().applyMatrix4(this.camera.matrixWorld);
+      hipWorld.copy(this._hipOffsets[side]).applyMatrix4(this.camera.matrixWorld);
 
       // Animate expanding anchor impact shockwave ring
       if (vis.impactTimer > 0) {
@@ -465,7 +481,7 @@ export class ODMPhysics {
         const show = w.retractProgress > 0.02;
         vis.cable.visible = show;
         vis.hook.visible = false;
-        const curEnd = new THREE.Vector3().lerpVectors(hipWorld, w.retractEnd, w.retractProgress);
+        const curEnd = this._scratchCurEnd.lerpVectors(hipWorld, w.retractEnd, w.retractProgress);
 
         diff.subVectors(curEnd, hipWorld);
         const len = Math.max(0.1, diff.length());

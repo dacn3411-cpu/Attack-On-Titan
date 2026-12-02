@@ -1,15 +1,15 @@
 import * as THREE from 'three';
 import { SoundEngine } from './audio.js?v=20';
-import { WalledCityWorld } from './world.js?v=24';
-import { TitanManager } from './titans.js?v=26';
-import { ODMPhysics } from './physics.js?v=24';
+import { WalledCityWorld } from './world.js?v=25';
+import { TitanManager } from './titans.js?v=27';
+import { ODMPhysics } from './physics.js?v=25';
 import { VMISystem } from './vmi.js?v=15';
 import { HandTracker } from './handTracker.js?v=27';
 import { InputController } from './input.js';
 
 /**
  * Attack on Titan: Omni-Directional Mobility (ODM) VMI Training
- * Ultra-Optimized 60fps Engine for Classroom / Integrated-GPU Laptops & Tablets
+ * Ultra-Optimized 120fps-Capped Engine for Classroom / Integrated-GPU Laptops & Tablets
  */
 class AOTGameApp {
   constructor() {
@@ -19,6 +19,9 @@ class AOTGameApp {
     this.sessionDuration = 120;
     this.timeRemaining = 120;
 
+    this.maxFps = 120;
+    this._minFrameIntervalMs = 1000 / this.maxFps; // 8.333ms (120 FPS cap)
+    this._nextFrameTargetMs = performance.now();
     this.lastFrameTime = performance.now();
     this.fpsAccum = 0;
     this.fpsFrames = 0;
@@ -31,6 +34,16 @@ class AOTGameApp {
     this.raycaster = new THREE.Raycaster();
     this.raycaster.far = 185;
     this.ndc = new THREE.Vector2();
+    this._scratchProj = new THREE.Vector3();
+    this._scratchWpPos = new THREE.Vector3();
+    this._scratchMouthPos = new THREE.Vector3();
+    this._scratchStartHand = new THREE.Vector3();
+    this._rayHitPool = {
+      left: { point: new THREE.Vector3(), titan: null, valid: false },
+      right: { point: new THREE.Vector3(), titan: null, valid: false },
+    };
+    this._lastSpeedOpacity = '';
+    this._lastDangerOpacity = '';
 
     this.feedbackTimer = 0;
     this.calibStep = 0;
@@ -943,24 +956,33 @@ class AOTGameApp {
     this.feedbackTimer = duration;
   }
 
-  _raycastScreenPoint(screenX, screenY) {
+  _raycastScreenPoint(screenX, screenY, outObj) {
+    outObj.titan = null;
+    outObj.valid = false;
+
     this.ndc.set(screenX * 2 - 1, -(screenY * 2 - 1));
     this.raycaster.setFromCamera(this.ndc, this.camera);
 
     const preset = this.titans.getPreset();
     const assistRadius = this.physics.assistMode ? preset.aimAssistRadius : 0.020;
-    const proj = new THREE.Vector3();
+    const proj = this._scratchProj;
+    const wpPos = this._scratchWpPos;
 
     // 1. Magnetic Aim Assist for Titan Nape & Eye Weakpoints
-    let bestTitanHit = null;
+    let bestTitan = null;
     let bestTitanDist = assistRadius;
-    const wpPos = new THREE.Vector3();
-    for (const titan of this.titans.titans) {
+    for (let i = 0; i < this.titans.titans.length; i++) {
+      const titan = this.titans.titans[i];
       if (!titan.alive) continue;
-      for (const mesh of [titan.napeMesh, titan.eyeMesh]) {
+      // Quick 3D horizontal/distance reject before matrix projection
+      const dx = this.camera.position.x - titan.root.position.x;
+      const dz = this.camera.position.z - titan.root.position.z;
+      if (dx * dx + dz * dz > 185 * 185) continue;
+
+      for (let m = 0; m < 2; m++) {
+        const mesh = m === 0 ? titan.napeMesh : titan.eyeMesh;
         mesh.getWorldPosition(wpPos);
-        const dist3d = this.camera.position.distanceTo(wpPos);
-        if (dist3d > 175) continue;
+        if (this.camera.position.distanceToSquared(wpPos) > 175 * 175) continue;
         proj.copy(wpPos).project(this.camera);
         if (proj.z > 1) continue;
         const sx = (proj.x + 1) * 0.5;
@@ -968,16 +990,15 @@ class AOTGameApp {
         const d = Math.hypot(sx - screenX, sy - screenY);
         if (d < bestTitanDist) {
           bestTitanDist = d;
-          bestTitanHit = { point: wpPos.clone(), titan };
+          bestTitan = titan;
+          outObj.point.copy(wpPos);
         }
       }
     }
-    if (bestTitanHit) {
-      return {
-        point: bestTitanHit.point,
-        titan: bestTitanHit.titan,
-        valid: true,
-      };
+    if (bestTitan) {
+      outObj.titan = bestTitan;
+      outObj.valid = true;
+      return outObj;
     }
 
     // 2. Exact Raycast for Titan bodies
@@ -988,7 +1009,10 @@ class AOTGameApp {
         const idx = hit.object.userData.titanIndex;
         const titan = this.titans.titans[idx];
         if (titan && titan.alive) {
-          return { point: hit.point, titan, valid: true };
+          outObj.point.copy(hit.point);
+          outObj.titan = titan;
+          outObj.valid = true;
+          return outObj;
         }
       }
     }
@@ -996,10 +1020,12 @@ class AOTGameApp {
     // 3. Ultra-fast O(N) AABB Raycast for Buildings & Outer Walls
     const worldPoint = this.world.raycastBuildings(this.raycaster.ray, 185);
     if (worldPoint) {
-      return { point: worldPoint, titan: null, valid: true };
+      outObj.point.copy(worldPoint);
+      outObj.valid = true;
+      return outObj;
     }
 
-    return { point: null, titan: null, valid: false };
+    return outObj;
   }
 
   _handleFireWire(side, rayHit) {
@@ -1029,9 +1055,9 @@ class AOTGameApp {
 
     const ctrl = this.input.poll();
 
-    const hitL = this._raycastScreenPoint(ctrl.leftPos.x, ctrl.leftPos.y);
+    const hitL = this._raycastScreenPoint(ctrl.leftPos.x, ctrl.leftPos.y, this._rayHitPool.left);
     const hitR = ctrl.mode === 'webcam'
-      ? this._raycastScreenPoint(ctrl.rightPos.x, ctrl.rightPos.y)
+      ? this._raycastScreenPoint(ctrl.rightPos.x, ctrl.rightPos.y, this._rayHitPool.right)
       : hitL;
 
     // Record combat VMI lock & tracking
@@ -1116,19 +1142,29 @@ class AOTGameApp {
     // Grab Danger HUD & Crimson Vignette
     const danger = this.titans.grabDanger;
     if (danger > 0.05) {
-      this.dom.grabWarning.classList.remove('hidden');
+      if (this.dom.grabWarning.classList.contains('hidden')) {
+        this.dom.grabWarning.classList.remove('hidden');
+      }
       this.dom.grabBarFill.style.width = `${Math.round(danger * 100)}%`;
       const remSec = Math.max(0, (1 - danger) * this.titans.getPreset().grabDuration);
       this.dom.grabTimerText.textContent = `거인에게 잡히기 직전! 와이어/부스터로 탈출! (${remSec.toFixed(1)}초)`;
-      this.dom.dangerVignette.style.opacity = (danger * 0.78).toFixed(2);
-    } else {
+      const dOp = (danger * 0.78).toFixed(2);
+      if (this._lastDangerOpacity !== dOp) {
+        this._lastDangerOpacity = dOp;
+        this.dom.dangerVignette.style.opacity = dOp;
+      }
+    } else if (this._lastDangerOpacity !== '0') {
+      this._lastDangerOpacity = '0';
       this.dom.grabWarning.classList.add('hidden');
       this.dom.dangerVignette.style.opacity = '0';
     }
 
     this.world.updateParticles(dt);
-    const speedOpacity = THREE.MathUtils.clamp((speed - 22) / 38, 0, 0.7);
-    this.dom.speedLines.style.opacity = speedOpacity.toFixed(2);
+    const speedOp = THREE.MathUtils.clamp((speed - 22) / 38, 0, 0.7).toFixed(2);
+    if (this._lastSpeedOpacity !== speedOp) {
+      this._lastSpeedOpacity = speedOp;
+      this.dom.speedLines.style.opacity = speedOp;
+    }
 
     if (this.feedbackTimer > 0) {
       this.feedbackTimer -= dt;
@@ -1147,14 +1183,26 @@ class AOTGameApp {
   _positionReticle(el, sx, sy, valid, lockedTitan) {
     const px = Math.round(sx * window.innerWidth);
     const py = Math.round(sy * window.innerHeight);
-    el.style.transform = `translate3d(${px}px, ${py}px, 0)`;
-    el.classList.toggle('valid', valid);
-    el.classList.toggle('locked', Boolean(lockedTitan));
+    if (el._lastPx !== px || el._lastPy !== py) {
+      el._lastPx = px;
+      el._lastPy = py;
+      el.style.transform = `translate3d(${px}px, ${py}px, 0)`;
+    }
+    const isLocked = Boolean(lockedTitan);
+    if (el._lastValid !== valid) {
+      el._lastValid = valid;
+      el.classList.toggle('valid', valid);
+    }
+    if (el._lastLocked !== isLocked) {
+      el._lastLocked = isLocked;
+      el.classList.toggle('locked', isLocked);
+    }
   }
 
   _updateHUD(speed) {
-    const killed = this.titans.getTotalCount() - this.titans.getAliveCount();
-    this.dom.hudKills.textContent = `${killed} / ${this.titans.getTotalCount()}`;
+    const totalCount = this.titans.getTotalCount();
+    const killed = totalCount - this.titans.getAliveCount();
+    this.dom.hudKills.textContent = `${killed} / ${totalCount}`;
     this.dom.hudScore.textContent = this.vmi.metrics.score.toLocaleString();
     this.dom.hudCombo.textContent = `${this.vmi.metrics.combo}x`;
 
@@ -1190,13 +1238,22 @@ class AOTGameApp {
     requestAnimationFrame(() => this._animate());
 
     const now = performance.now();
+    // 120 FPS frame rate cap (prevents overheating & battery drain on 144Hz/240Hz monitors & 120Hz+ tablets)
+    if (now < this._nextFrameTargetMs - 0.35) {
+      return;
+    }
+    this._nextFrameTargetMs = Math.max(now, this._nextFrameTargetMs + this._minFrameIntervalMs);
+    if (this._nextFrameTargetMs - now > this._minFrameIntervalMs) {
+      this._nextFrameTargetMs = now + this._minFrameIntervalMs;
+    }
+
     const dt = Math.min(0.05, (now - this.lastFrameTime) / 1000);
     this.lastFrameTime = now;
 
     this.fpsAccum += dt;
     this.fpsFrames++;
     if (this.fpsAccum >= 0.6) {
-      this.fpsDisplay = Math.round(this.fpsFrames / this.fpsAccum);
+      this.fpsDisplay = Math.min(this.maxFps, Math.round(this.fpsFrames / this.fpsAccum));
       this.fpsAccum = 0;
       this.fpsFrames = 0;
 
@@ -1212,6 +1269,10 @@ class AOTGameApp {
       }
     }
 
+    if (this.state === 'paused') {
+      return;
+    }
+
     if (this.state === 'calibrating') {
       this._tickCalibration(dt);
     } else if (this.state === 'playing') {
@@ -1222,7 +1283,7 @@ class AOTGameApp {
 
       if (this._devourTitan) {
         const t = this._devourTitan;
-        const mouthPos = new THREE.Vector3();
+        const mouthPos = this._scratchMouthPos;
         t.eyeMesh.getWorldPosition(mouthPos);
         mouthPos.y -= 0.75 * t.scale;
 
@@ -1261,7 +1322,7 @@ class AOTGameApp {
           if (this._devourSoldier) {
             if (p2 < 0.96) {
               this._devourSoldier.visible = true;
-              const startHand = new THREE.Vector3(
+              const startHand = this._scratchStartHand.set(
                 t.root.position.x + (fwdX * 4.4 + rightX * 2.3) * t.scale,
                 9.2 * t.scale,
                 t.root.position.z + (fwdZ * 4.4 + rightZ * 2.3) * t.scale

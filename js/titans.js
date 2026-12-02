@@ -87,6 +87,13 @@ export class TitanManager {
     this.grabDanger = 0; // 0..1 (1 = DEVOURED!)
     this.grabbingTitan = null;
     this.devoured = false;
+
+    // Pre-allocated scratch vectors for zero-GC 120Hz updates
+    this._scratchNape = new THREE.Vector3();
+    this._scratchEye = new THREE.Vector3();
+    this._scratchSegDir = new THREE.Vector3();
+    this._scratchToPlayer = new THREE.Vector3();
+    this._scratchEvents = [];
   }
 
   setDifficultyTier(tier) {
@@ -254,7 +261,11 @@ export class TitanManager {
   }
 
   getAliveCount() {
-    return this.titans.filter((t) => t.alive).length;
+    let alive = 0;
+    for (let i = 0; i < this.titans.length; i++) {
+      if (this.titans[i].alive) alive++;
+    }
+    return alive;
   }
 
   getTotalCount() {
@@ -277,15 +288,19 @@ export class TitanManager {
    * Update Titan AI, Grab/Devour danger countdown, and weakpoint auto-slash intersections
    */
   update(dt, playerPos, prevPlayerPos, playerSpeed) {
-    const events = [];
+    const events = this._scratchEvents;
+    events.length = 0;
     const p = this.preset;
-    const napeWorld = new THREE.Vector3();
-    const eyeWorld = new THREE.Vector3();
-    const segDir = new THREE.Vector3().subVectors(playerPos, prevPlayerPos);
+    const napeWorld = this._scratchNape;
+    const eyeWorld = this._scratchEye;
+    const segDir = this._scratchSegDir.subVectors(playerPos, prevPlayerPos);
+    const toPlayer = this._scratchToPlayer;
+    const nowMs = performance.now();
 
     let activeGrabber = null;
 
-    for (const t of this.titans) {
+    for (let i = 0; i < this.titans.length; i++) {
+      const t = this.titans[i];
       if (!t.alive) {
         if (t.fallProgress < 1) {
           t.fallProgress = Math.min(1, t.fallProgress + dt * 1.15);
@@ -295,7 +310,7 @@ export class TitanManager {
         continue;
       }
 
-      const toPlayer = new THREE.Vector3().subVectors(playerPos, t.root.position);
+      toPlayer.subVectors(playerPos, t.root.position);
       const horizDist = Math.hypot(toPlayer.x, toPlayer.z);
       const speedMult = p.speedMult * (t.isAbnormal ? 1.45 : 1.0);
 
@@ -303,7 +318,7 @@ export class TitanManager {
         t.stunTimer -= dt;
         t.leftArm.rotation.x = THREE.MathUtils.lerp(t.leftArm.rotation.x, -2.2, dt * 6);
         t.rightArm.rotation.x = THREE.MathUtils.lerp(t.rightArm.rotation.x, -2.2, dt * 6);
-        t.headGroup.rotation.z = Math.sin(performance.now() * 0.018) * 0.22;
+        t.headGroup.rotation.z = Math.sin(nowMs * 0.018) * 0.22;
         if (t.stunTimer <= 0) {
           t.state = 'detect';
           t.headGroup.rotation.z = 0;
@@ -375,7 +390,7 @@ export class TitanManager {
         }
       }
 
-      const pulse = 1 + Math.sin(performance.now() * 0.008) * 0.14;
+      const pulse = 1 + Math.sin(nowMs * 0.008) * 0.14;
       t.napeRing.scale.setScalar(pulse);
 
       // ---- 360-Degree Head/Neck Weakpoint Hitbox (Eye-Hand Aiming Focus) ----

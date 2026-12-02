@@ -19,6 +19,7 @@ export class WalledCityWorld {
     this._scratchClosest = new THREE.Vector3();
     this._scratchDiff = new THREE.Vector3();
     this._scratchHit = new THREE.Vector3();
+    this._scratchBestHit = new THREE.Vector3();
     this._scratchDummy = new THREE.Object3D();
 
     this._buildSkyAndLights();
@@ -28,6 +29,19 @@ export class WalledCityWorld {
     this._buildVoxelTrees();
     this._buildMinecraftClouds();
     this._initParticlePool(24);
+    this._freezeStaticWorldMatrices();
+  }
+
+  _freezeStaticWorldMatrices() {
+    this.scene.updateMatrixWorld(true);
+    this.scene.traverse((obj) => {
+      if (obj === this.scene || obj.isCamera) return;
+      obj.matrixAutoUpdate = false;
+    });
+    // Re-enable dynamic particle meshes
+    for (let i = 0; i < this.particlePool.length; i++) {
+      this.particlePool[i].mesh.matrixAutoUpdate = true;
+    }
   }
 
   _buildSkyAndLights() {
@@ -341,7 +355,7 @@ export class WalledCityWorld {
   raycastBuildings(ray, maxDist = 185) {
     let closestDistSq = maxDist * maxDist;
     let found = false;
-    const bestPoint = new THREE.Vector3();
+    const bestPoint = this._scratchBestHit;
     const hit = this._scratchHit;
 
     for (let i = 0; i < this.buildingAABBs.length; i++) {
