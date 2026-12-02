@@ -4,7 +4,7 @@ import { WalledCityWorld } from './world.js?v=25';
 import { TitanManager } from './titans.js?v=27';
 import { ODMPhysics } from './physics.js?v=25';
 import { VMISystem } from './vmi.js?v=16';
-import { HandTracker } from './handTracker.js?v=28';
+import { HandTracker } from './handTracker.js?v=29';
 import { InputController } from './input.js';
 
 /**
@@ -499,17 +499,17 @@ class AOTGameApp {
         this._updateCalibUI();
       }
     } else if (this.calibStep === 2) {
-      // Strictly require ALL 5 fingers spread wide OPEN (fullOpen)
-      const allOpen = readyDetected && activeHands.every((h) => h.fullOpen);
+      // Original comfortable open-palm check (curlRatio >= 1.22)
+      const allOpen = readyDetected && activeHands.every((h) => h.curlRatio >= 1.22);
       if (allOpen) {
         this.calibTimer += dt;
         this.handTracker.sampleOpenPalm();
         const rem = Math.max(0, STEP_DURATION - this.calibTimer).toFixed(1);
-        this.dom.calibDesc.textContent = `손 쫙 펴기 측정 중... 그대로 유지하세요! (${rem}초)`;
+        this.dom.calibDesc.textContent = `손바닥 펼침 측정 중... 그대로 유지하세요! (${rem}초)`;
       } else {
         this.calibTimer = Math.max(0, this.calibTimer - dt);
         this.dom.calibDesc.textContent = readyDetected
-          ? '엄지까지 다섯 손가락을 쫙 펴주세요! (살짝 접힌 손가락이 있습니다)'
+          ? '손가락을 활짝 펴주세요! (아직 주먹/접힘 상태입니다)'
           : '손이 인식되지 않았습니다. 카메라 안에 손을 보여주세요.';
       }
       this.dom.calibBar.style.width = `${Math.min(100, (this.calibTimer / STEP_DURATION) * 100)}%`;

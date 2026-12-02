@@ -257,25 +257,21 @@ export class HandTracker {
         curledFingers++;
       }
 
-      // Fully stretched out: tip clearly extended beyond PIP and MCP away from palm
-      if (tipWrist > pipWrist * 1.14 && tipWrist > mcpWrist * 1.38 && tipPalmRatio >= 1.15) {
+      // Stretched open: tip extended past PIP and MCP away from palm (tolerates slight camera tilt)
+      if (tipWrist > pipWrist * 1.05 && tipWrist > mcpWrist * 1.24 && tipPalmRatio >= 1.04) {
         extendedFingers++;
       }
     }
 
-    // Thumb check (tip=4, IP=3, indexMCP=5, middleMCP=9, pinkyMCP=17)
+    // Thumb check (tip=4, indexMCP=5, middleMCP=9)
     const thumbToMidMcp = Math.hypot(lm[4].x - lm[9].x, lm[4].y - lm[9].y) / scale;
     const thumbToIdxMcp = Math.hypot(lm[4].x - lm[5].x, lm[4].y - lm[5].y) / scale;
-    const thumbSpanPinky = Math.hypot(lm[4].x - lm[17].x, lm[4].y - lm[17].y) / scale;
-
     const thumbTucked = thumbToMidMcp <= 0.92 || thumbToIdxMcp <= 0.72;
-    const thumbSpread = thumbToMidMcp >= 0.78 && thumbSpanPinky >= 1.05;
 
     const curlRatio = curlSum / 4;
     const fullFist = curledFingers === 4 && thumbTucked;
-    const fullOpen = extendedFingers === 4 && thumbSpread;
 
-    return { curlRatio, fullFist, fullOpen };
+    return { curlRatio, fullFist, fullOpen: curlRatio >= 1.22 };
   }
 
   _updateSingleHand(state, match, side = 'left') {
@@ -332,12 +328,12 @@ export class HandTracker {
       state.screenY += (clampedY - state.screenY) * this.smoothing;
     }
 
-    // Strict full-fist & full-open hysteresis:
+    // Strict full-fist entry + original comfortable open-hand release:
     // - Enter FIST only when all fingers + thumb are curled into palm (fullFist) AND curlRatio <= fistEnter
-    // - Exit to OPEN only when hand is genuinely spread wide open (fullOpen) AND curlRatio >= openExit
-    const span = Math.max(0.08, c.openRatio - c.fistRatio);
+    // - Exit to OPEN using the original comfortable curlRatio threshold (fistExit = fistRatio + span * 0.62)
+    const span = Math.max(0.06, c.openRatio - c.fistRatio);
     const fistEnter = c.fistRatio + span * 0.14;
-    const openExit = c.fistRatio + span * 0.76;
+    const fistExit = c.fistRatio + span * 0.62;
 
     if (!state.isFist) {
       if (match.fullFist && match.curlRatio <= fistEnter) {
@@ -350,7 +346,7 @@ export class HandTracker {
         state.fistConfirmFrames = 0;
       }
     } else {
-      if (match.fullOpen && match.curlRatio >= openExit) {
+      if (match.curlRatio >= fistExit) {
         state.openConfirmFrames++;
         if (state.openConfirmFrames >= 2) {
           state.isFist = false;
